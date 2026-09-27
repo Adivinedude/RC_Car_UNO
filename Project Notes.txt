@@ -1,0 +1,113 @@
+AUMF1150: Introduction to Robotics (20998)
+
+2026-8-22 Finished Building robot, tested with default firmware
+ - Tested modes : 
+	colision avoidance, 
+	follow ----(failed to turn), 
+	line follow, 
+	Standby,
+	remote jog commands
+
+Downloaded SDK package from eegloo's site
+Located build package for my hardware C:\Users\adivi\Documents\school\AUMF1150\ELEGOO Smart Robot Car Kit V4.0 2024.01.30\02 Manual & Main Code & APP\02 Main Program   (Arduino UNO)\TB6612 & MPU6050\SmartRobotCarV4.0_V1_20230201
+
+Verified hardware list:
+
+MCU - uno
+Ultra Sonic distance sensor - HC-SRO4
+Arduino Shield - LTI-PCB
+3-axis accelerometer and gyroscope - GY-521 
+dual-channel DC motor drive - TB6612
+Screaming camera/Wifi/Bluetooth/MCU - ESP32-WROVER
+
+Located tutorial section of the SDK.
+C:\Users\adivi\Documents\school\AUMF1150\ELEGOO Smart Robot Car Kit V4.0 2024.01.30\03 Tutorial & Code\
+
+Pinout 
+file:///C:/Users/adivi/Documents/school/AUMF1150/ELEGOO Smart Robot Car Kit V4.0 2024.01.30/04 Related chip information/SmartRobot-Shield(TB6612).pdf
+
+Video 4 - Motor control using the L298N
+ - Started code base. (8-22-2026)
+	1) Write cTB6612 class to drive the motors.
+	Test class
+ - HOMEWORK VIDEO 4 (39:00)(8-22-2026)
+	Program robot to go 10ft in a stright line.
+	turn around
+	come back 10ft within 1ft(+/-) of starting position.
+ - Homework video 5 (8-22-2026)
+	Function to travel a distance.
+	written/implmented a calibration procedure based on applied voltage.
+	Use Analog read with internal reference to accuratly read battery voltage, applying PWM duty cycle to generate the applied voltage and calibrate the speed of each side of the car off of that.
+
+	Took all the measurments to calibrate left wheels, right wheels and spinning. 
+	I calibrated when wheels distance traveled vs ( Battery voltage * pwm ratio )
+	I calibrated the spinning/turning based on "distance per degree" the wheel has to travel at different speeds"
+	Got that working and the code base was about 8k and cycle time was slow (800us) due to float point math being emulated on the 		ATmega328P.
+	
+	(8-28-2026)
+	Removing all float point math and referencing calibration tables from FRAM instead of RAM
+	Optimized most of the math for size and speed.
+	Still room for inprovment in the calibration lookup routines.
+
+ - Homework video 6 (8-28-2026)
+	Calibrated function that takes distance at fixed speed.
+		Already did that. opps
+ - Homework video 7 (8-28-2026)
+	Calibrated function that takes distance and inches per second.
+		Already did that, used mm instead of inches
+ - Homework video 8 (8-28-2026)
+	Repair spin left/right functions.
+		I deivated from the video when writing the spin method, mine never broke.
+
+ - Homework video 9 (8-28-2026)
+	Calibrate turning.
+		Already did that.
+
+ - Homework video 10 (9-5-2026)
+	Implment basic remote control.
+	IR Receiver
+		Button	Code
+		Up	0x46	Left	0x44	OK	0x40
+		Right	0x43	Down	0x15	1	0x16
+		2	0x19	3	0x0D	4	0x0C
+		5	0x18	6	0x5E	7	0x08
+		8	0x1C	9	0x5A	star	0x42
+		0	0x52	pound	0x4A
+
+	Rewriteing all the codebase to remove dependacy on the Arduino framework. 
+
+	I implmented a standard lookup table for the calibration values.
+	Discovered error in my origional calibration procedure. 
+	Corrected but requires new calibration data. Collected data
+	Discovered an additional step that can be done at compile time, rewrote interpolation function and comp tables to include this new optimization.
+	Authored attached excel sheet for taking raw calibration data and converting it into lookup tables in c++;
+
+- Homework Video 11 (9/7/2026)
+	Implmented advanced IR controls, speed, distance, pause, and replay.
+	Turns are in degrees. foward/backward in mm. speed in mm/s.
+	General bug fixing
+- Homework Video 14 (9/8/2026)
+	Intergrate Bluetooth controls. This version has WiFi controls, same adaptation.
+	Refactoring IR_HANDLER into two classes, ir_handler( decodes ir signals ) and COMMAND_HANDLER ( stores and processes commands ).
+	Refactoring all the peripherals classes into static classes.
+	Refactoring all the binding classes into static classes.
+	Load tested and measured function execution times.
+	(9/13/2026)
+	Refactored cCalibrated_Drive::cmd() into a state machine.
+	Attempting to keep loop time below 500us max.
+	Added Serial_Handler class.
+	(9/19/2026) test string {"H":ID,"N":1,"D1":0,"D2":255,"D3":1}
+	Having trouble figuring out what commands are being sent from the phone to the car, setup mode selection button to write the current _rx_buffer. 
+	Quickly discovered that they are not following their own documentation.
+	{"N":102.."D1":9.."D2":0}
+	Note the missing "H" identifier. then there is a 0x0A after every token where they use a 'line feeder' or a println() statement instead of a print();
+	adjusted the cSerial_Handler to remove these stray characters and use the additional parameter "D1":9. which is their stop command.
+- Homework Video 16 (9/22/2026)
+	Intergrated a microsecond task scheduler and completed converting all task into state machines.
+
+	
+
+
+
+
+	

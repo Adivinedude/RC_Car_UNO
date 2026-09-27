@@ -1,0 +1,382 @@
+#include "../config.h"
+#include "Serial_Handler.h"
+#include "TB6612.h"
+#include "Command_Handler.h"
+#include "useful_functions.h"
+#include "PollingScheduler.h"
+
+#include <avr/pgmspace.h> 
+
+#ifdef RANDOM_IR_INPUT
+    uint32_t random_input_timer = 0;
+#endif
+
+extern uint32_t led_color;
+
+FixedPointReal_4    cSerial_Handler::p_speed        = FP4_RAW(250);
+FixedPointReal_4    cSerial_Handler::p_distance     = FP4_RAW(300);
+bool                cSerial_Handler::p_selection    = 0;
+
+uint8_t             cSerial_Handler::p_rx_buffer[64];
+uint8_t             cSerial_Handler::p_buffer_head;
+uint8_t             cSerial_Handler::p_state        = 0;
+unsigned char*      cSerial_Handler::token_pointers[TOKEN_INDEX_SIZE];
+
+void cSerial_Handler::setup()
+{
+    p_state = 0;
+}
+
+uint32_t cSerial_Handler::loop()
+{
+    uint8_t c;
+    static uint16_t N;
+    static uint16_t D1;
+    static uint16_t D2;
+    static uint16_t D3;
+    static uint32_t timeout = 0;
+    if( p_state > 1 && time_ticks - timeout > 200000 ) // 100ms timeout
+    {
+        p_state = 0;
+        timeout = time_ticks;
+    }
+    
+    switch( p_state )
+    {
+        case 0: // clear Serial rx data buffer.
+            SH_PRINTLN( F( "Stage 0" ) );
+            p_buffer_head = 0;
+            p_state++;
+            timeout = 0;
+            return 0;   // YIELD to other task
+        case 1: // wait for first data
+            if( Serial.available() )
+            {
+                timeout = time_ticks;
+                c = Serial.read();
+                // If this is the char we want, advance to the next state.
+                if( c == '{' )
+                {
+                    SH_PRINTLN( F( "Stage 1" ) );
+                    p_state++;
+                    token_pointers[0] = 0;
+                    token_pointers[1] = 0;
+                    token_pointers[2] = 0;
+                    token_pointers[3] = 0;
+                    token_pointers[4] = 0;
+                }
+                return 2084;    
+            }
+            return 1042;    
+
+        case 2: // wait for last data, or buffer full error
+            if( Serial.available() )
+            {
+                c = Serial.read();
+                switch( c )
+                {
+                    case '}':
+                        SH_PRINTLN( F( "Stage 2" ) );
+                        #ifdef SERIAL_HANDLER_ECHO_COMMANDS
+                            for( ;p_buffer_head < RX_BUFFER_SIZE; p_buffer_head++)
+                            {
+                                p_rx_buffer[p_buffer_head] = 0;
+                            }
+                            PrintBuffer( p_rx_buffer, RX_BUFFER_SIZE);
+                        #endif
+                        p_state++;
+                        return 0;   // YIELD to other task
+                    case 0x0A:  // remove line feeds from the stream.
+                        break;
+                    case ',':   // translate delimiters to null terminators
+                        c = 0;
+                    default:
+                        p_rx_buffer[p_buffer_head] = c;
+                        p_buffer_head++;                        
+                }
+                    
+                if( p_buffer_head == RX_BUFFER_SIZE )
+                {
+                    SH_PRINTLN( F( "RX_FULL" ) );
+                    p_state = 0;
+                }
+                return 0;   // YIELD to other task
+            }
+            return 2084;
+        case 3: // Set Token value pointers
+            SH_PRINTLN( F( "Stage 3" ) );
+            token_pointers[T_ID] = (unsigned char*) memmem_P( p_rx_buffer, p_buffer_head,  F("\"H\":") , 4);
+            if( token_pointers[T_ID] )
+                token_pointers[T_ID] += 4;
+            p_state++;
+            return 0;   // YIELD to other task
+        case 4:
+            token_pointers[T_N] = (unsigned char*) memmem_P( p_rx_buffer, p_buffer_head, F("\"N\":"), 4);
+            if( token_pointers[T_N] )
+                token_pointers[T_N] += 4;
+            p_state++;
+            return 0;   // YIELD to other task
+        case 5:            
+            token_pointers[T_D1] = (unsigned char*) memmem_P( p_rx_buffer, p_buffer_head, F("\"D1\":"), 5);
+            if( token_pointers[T_D1] )
+                token_pointers[T_D1] += 5;
+            p_state++;
+            return 0;   // YIELD to other task
+        case 6:            
+            token_pointers[T_D2] = (unsigned char*) memmem_P( p_rx_buffer, p_buffer_head, F("\"D2\":"), 5);
+            if( token_pointers[T_D2] )
+                token_pointers[T_D2] += 5;
+            p_state++;
+            return 0;   // YIELD to other task
+        case 7:            
+            token_pointers[T_D3] = (unsigned char*) memmem_P( p_rx_buffer, p_buffer_head, F("\"D3\":"), 5);
+            if( token_pointers[T_D3] )
+                token_pointers[T_D3] += 5;
+            p_state++;
+            return 0;   // YIELD to other task
+        case 8:          
+            SH_PRINTLN( F( "Stage 8" ) );
+
+            if( token_pointers[T_N] == 0 )
+            {   
+                SH_PRINTLN( F( "ERROR Stage 8") );
+                p_state = 0;
+                return 0;   
+            }
+            myatoi( N,  token_pointers[T_N]  );
+            SH_PRINTLN( N );
+            myatoi( D1, token_pointers[T_D1] );
+            myatoi( D2, token_pointers[T_D2] );
+            myatoi( D3, token_pointers[T_D3] );
+            p_state++;
+            return 0;   
+        case 9:
+            SH_PRINTLN( F( "Stage 9:" ) );
+            SH_PRINTLN( N );
+            switch( N )
+            {
+                case 1:
+                    N_1( D1, D2, D3 );  
+                    break;
+                case 3:
+                    N_3( D1, D2 );      
+                    break;
+                case 4:
+                    N_4( D1, D2 );      
+                    break;
+                case 5:
+                    N_5( D1, D2 );      
+                    break;
+                case 21:
+                    N_21( D1 );
+                    break;
+                case 110:
+                    send_ok();
+                    break;
+                case 100:
+                    {
+                        s_command_struct stop_pkt;
+                        stop_pkt.cmd = DRIVE_STOP;
+                        stop_pkt.source_id = SRC_SERIAL;
+                        cCommand_Handler::push( stop_pkt );
+                    }
+                    break;
+                case 102:
+                    N_102( D1, D2 );    
+                    break;
+                case 106:
+                    N_106( D1 );
+                    break;
+            }
+        default:
+            p_state = 0;
+    }
+    return 0;   
+}
+
+void cSerial_Handler::PrintBuffer( const void* p, uint8_t length ) {
+    const uint8_t* buffer = (const uint8_t*)p;
+    uint8_t null_counter = 0;
+    
+    for (uint8_t i = 0; i < length; i++) 
+    {
+        #ifdef SERIAL_HANDLER_BUFFER_PRINT_FULL
+            Serial.print( F( "[" ) );
+            if (i < 10) 
+                Serial.print( F( "0" ) ); 
+            Serial.print( i );
+            Serial.print( F( "] " ) );
+            Serial.print( F( "Hex: 0x" ) );
+            if (buffer[i] < 0x10) 
+                Serial.print( F( "0" ) ); 
+            Serial.print( buffer[i], HEX );
+            Serial.print( F( "  Char: '" ) );
+        #endif
+        if (buffer[i] >= 32 && buffer[i] <= 126) 
+        {
+            Serial.print( (char) buffer[i] );
+            null_counter = 0;
+        } else {
+            if( null_counter == 0 )
+            {
+                Serial.print( F( "." ) ); 
+                null_counter++;
+            }
+        }
+        #ifdef SERIAL_HANDLER_BUFFER_PRINT_FULL
+            Serial.println( F( "'" ) );
+        #endif
+    }
+    Serial.println( F( "" ) );
+}
+
+void cSerial_Handler::send_message( const __FlashStringHelper * s )
+{
+    if( token_pointers[T_ID] )
+    {
+        Serial.print( '{' );
+        Serial.print( (char*) token_pointers[T_ID] );
+        Serial.print( s );
+        Serial.print( '}' );
+    }    
+}
+
+void cSerial_Handler::send_message( const uint16_t m )
+{
+    Serial.print( F( "{" ) );
+    Serial.print( m );
+    Serial.print( F( "}" ) );
+}
+
+void cSerial_Handler::send_ok()
+{
+    send_message( F("_OK") );
+}
+
+// Select motor, map direction, construct immediate jog packet (distance = 0)
+void cSerial_Handler::N_1( uint16_t &D1, uint16_t &D2, uint16_t &D3 )
+{
+    s_command_struct s;
+    s.source_id = SRC_SERIAL;
+    s.drive.distance = FP4_RAW(0); // Set to 0 to act as immediate jog mode
+    s.drive.speed = (uint32_t)D2 * 4;
+
+    switch( D1 )
+    {
+        case 0:     // all motors
+            s.cmd = (D3 == 2) ? DRIVE_BACKWARD : DRIVE_FORWARD;
+            break;
+        case 1:     // left motors
+            s.cmd = (D3 == 2) ? DRIVE_LEFT_BACKWARD : DRIVE_LEFT_FOWARD;
+            break;
+        case 2:     // right motors
+            s.cmd = (D3 == 2) ? DRIVE_RIGHT_BACKWARD : DRIVE_RIGHT_FOWARD;
+            break;
+        default:
+            return;
+    }
+    cCommand_Handler::push(s);
+}
+
+// Set basic direction and speed of the vehicle as an immediate jog
+void cSerial_Handler::N_3( uint16_t &D1, uint16_t &D2 )
+{
+    if( D1 >= 1 && D1 <= 4 )
+    {
+        s_command_struct s;
+        s.cmd = ( D1 == 1 ? DRIVE_LEFT_SPIN : 0 ) | ( D1 == 2 ? DRIVE_RIGHT_SPIN : 0 )
+
+              | ( D1 == 3 ? DRIVE_FORWARD    : 0 ) | ( D1 == 4 ? DRIVE_BACKWARD   : 0 );
+        s.source_id = SRC_SERIAL;
+        s.drive.distance = FP4_RAW(0);
+        s.drive.speed = (uint32_t)D2 * 4;
+
+        cCommand_Handler::push(s);
+    }
+}
+
+// Balance split speed adjustments to both tracks safely through the hub
+void cSerial_Handler::N_4( uint16_t &D1, uint16_t &D2 )
+{
+    led_color = 0x010000FF;
+    s_command_struct s;
+    s.source_id = SRC_SERIAL;
+    s.drive.distance = FP4_RAW(0);
+
+    s.cmd = DRIVE_LEFT_SPEED;
+    s.drive.speed = (uint32_t)D1 * 4;
+    cCommand_Handler::push(s);
+
+    s.cmd = DRIVE_RIGHT_SPEED;
+    s.drive.speed = (uint32_t)D2 * 4;
+    cCommand_Handler::push(s);
+}
+
+// Package Servo adjustments into the unified Actuator union layout
+void cSerial_Handler::N_5( uint16_t &D1, uint16_t &D2 )
+{
+    if (D2 > 180) 
+    {
+        D2 = 180;
+    }
+    s_command_struct s;
+    s.cmd = CMD_SERVO_JOG;
+    s.source_id = SRC_SERIAL;
+    s.servo_angle.id = (uint8_t)D1;
+    s.servo_angle.angle = (uint8_t)D2;
+    cCommand_Handler::push(s);
+}
+
+// Asynchronously request the transaction registry for sensor queries
+void cSerial_Handler::N_21(uint16_t &D1) 
+{
+    s_command_struct s;
+    s.cmd = CMD_ULTRASONIC_CHECK;
+    s.source_id = SRC_SERIAL;
+    s.sensor.type = (uint8_t)D1;
+    // Passes 1 (obstacle check) or 2 (raw tracking)
+    cCommand_Handler::push(s);
+}
+
+// Package manual remote joystick driving paths straight to the queue
+void cSerial_Handler::N_102(uint16_t &D1, uint16_t &D2) 
+{
+    s_command_struct s;
+    s.source_id = SRC_SERIAL;
+    s.drive.distance = FP4_RAW(0);
+    s.drive.speed = (uint32_t)D2 * 4;
+    switch (D1) {
+        case 1: s.cmd = DRIVE_FORWARD; break;
+        case 2: s.cmd = DRIVE_BACKWARD; break;
+        case 3: s.cmd = DRIVE_LEFT_SPIN; break;
+        case 4: s.cmd = DRIVE_RIGHT_SPIN; break;
+        case 5: s.cmd = DRIVE_LEFT_TURN; break;
+        // Note: if dual commands are needed for mixed turning steps, they can be stacked here.
+        case 6:
+            s.cmd = DRIVE_LEFT_TURN;
+            s.drive.speed = -(int32_t)s.drive.speed;
+            break;
+        case 7: s.cmd = DRIVE_RIGHT_TURN; break;
+        case 8:
+            s.cmd = DRIVE_RIGHT_TURN;
+            s.drive.speed = -(int32_t)s.drive.speed;
+            break;
+        default:
+            led_color = 0x01FF0000;
+            s.cmd = DRIVE_STOP;
+            s.drive.speed = 0;
+    }
+    cCommand_Handler::push(s);
+}
+
+// Perform Camera/Ultrasonic servo move
+void cSerial_Handler::N_106( uint16_t &D1 ) {
+    if( D1 == 3 || D1 == 4 )
+    {
+        s_command_struct s;
+        s.cmd = CMD_SERVO_MOVE;
+        s.source_id = SRC_SERIAL;
+        s.servo_cmd.cmd = D1;
+        cCommand_Handler::push(s); 
+    }   
+}
