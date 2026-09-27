@@ -32,9 +32,9 @@
             static void     send_message( const uint16_t m );
 
         private:
-            static FixedPointReal_4     p_speed;
-            static FixedPointReal_4     p_distance;   
-            static bool                 p_selection;
+            // static FixedPointReal_4     p_speed;
+            // static FixedPointReal_4     p_distance;   
+            // static bool                 p_selection;
             static uint8_t              p_state;
             static uint8_t              p_rx_buffer[RX_BUFFER_SIZE];
 

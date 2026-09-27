@@ -1,5 +1,9 @@
 #include "PollingScheduler.h"
+#include <util/atomic.h>
 
+#ifdef POLLING_SCHEDULER_IDENTIFY_MAX_INTERVAL
+    #include "HardwareSerial.h"
+#endif
 uint32_t time_ticks = 0;
 Task PollingScheduler::p_task[MAX_TASKS];
 uint8_t PollingScheduler::p_task_count = 0; 
@@ -78,9 +82,11 @@ void PollingScheduler::loop(void) {
 
         // Strategy B: Longest waiting yielding task check
         if (p_task[i].flags & TASK_YIELDING) {
-            if (critical_task_pending && (p_task[i].max_duration > earliest_deadline)) {
-                continue; 
-            }
+            #ifndef POLLING_SCHEDULER_DISABLE_TASK_SKIPPING
+                if (critical_task_pending && (p_task[i].max_duration > earliest_deadline)) {
+                    continue; 
+                }
+            #endif
             
             uint32_t wait_time = time_ticks - p_task[i].last_executed;
             if (wait_time >= longest_wait_time) {
@@ -104,15 +110,29 @@ bool PollingScheduler::getMetrics(size_t index, uint16_t& out_max_duration_us) {
 }
 
 void PollingScheduler::executeTask(size_t index) {
-    uint16_t start_time = TCNT1;
-    p_task[index].last_executed = time_ticks; 
-    
-    uint32_t wait_ticks = p_task[index].func();
-    uint16_t end_time   = TCNT1;
-    
-    uint16_t duration = end_time - start_time;
+
+    uint16_t start_time, end_time, duration;
+    uint32_t wait_ticks;
+    // Protecting the critical state-tracking mechanics from interrupt latency
+    ATOMIC_BLOCK(ATOMIC_RESTORESTATE) 
+    {
+        start_time = TCNT1;
+        p_task[index].last_executed = time_ticks; 
+        
+        wait_ticks = p_task[index].func();
+        end_time   = TCNT1;
+    }
+
+    duration = end_time - start_time;
     if (duration > p_task[index].max_duration) {
         p_task[index].max_duration = duration;
+        #ifdef POLLING_SCHEDULER_IDENTIFY_MAX_INTERVAL
+            Serial.println( F("") );
+            Serial.print( F("Task ") );
+            Serial.print( index ); 
+            Serial.print( F(" Max Duration: ") );
+            Serial.println( duration /2 );
+        #endif
     }
 
     update_time();

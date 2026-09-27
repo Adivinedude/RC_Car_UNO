@@ -19,6 +19,14 @@ uint32_t led_color = 0;
 
 Adafruit_NeoPixel GRB_LED(1, 4, NEO_GRB + NEO_KHZ800);
 
+#ifdef DEBUG_USING_SERIAL
+    void serial_wait()
+    {
+        for( ; Serial.availableForWrite() < 32; )
+        {
+        }
+    }
+#endif
 
 
 void setup() {
@@ -64,7 +72,10 @@ void setup() {
 uint32_t led_timer = 0;
 
 void loop() {
-    static uint32_t report_time = 0;
+    #ifdef PROFILER
+        static uint32_t report_time = 0;
+    #endif
+
     // work the led. setup led_color as an exter, msb - modified flag, 0x01FF0000;green 0x0100FF00;red 0x010000FF;yellow
     if( millis() - led_timer > 1000 )
     {
@@ -79,22 +90,24 @@ void loop() {
         led_timer = millis();
     }
 
-    if( time_ticks - report_time > 20000000 )
-    {
-        report_time = time_ticks;
-        uint16_t duration;
-        Serial.print( F( "\ntask duration :") );
-        Serial.println( time_ticks / 2000 );
-        for( uint8_t i = 0; i < MAX_TASKS; i++ )
+    #ifdef PROFILER
+        if( time_ticks - report_time > (PROFILER * 2000000) )
         {
-            if( PollingScheduler::getMetrics( i, duration ) )
+            report_time = time_ticks;
+            uint16_t duration;
+            Serial.print( F( "\r\ntask duration :") );
+            Serial.println( time_ticks / 2000 );
+            for( uint8_t i = 0; i < MAX_TASKS; i++ )
             {
-                Serial.print( i );
-                Serial.print( ':' );
-                Serial.println( duration );
+                if( PollingScheduler::getMetrics( i, duration ) )
+                {
+                    Serial.print( i );
+                    Serial.print( ':' );
+                    Serial.println( duration );
+                }
             }
         }
-    }
+    #endif
 
     #ifdef CALIBRATE_ROBOT
         // Special build, bypasses fancy bells and whistles, 
@@ -117,6 +130,13 @@ void loop() {
 
     #else
         PollingScheduler::loop();
+        #ifdef DEBUG_USING_SERIAL
+            serial_wait();
+        #endif
+        // if( PollingScheduler::p_task[1].max_duration > 1000 )
+        // {
+        //     Serial.println( F("\n\rSerial_Handler Reset") );
+        // }
     #endif
     MLOOP_PRINTLN('e');
 }

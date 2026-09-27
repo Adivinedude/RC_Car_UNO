@@ -35,7 +35,7 @@
             static void loop(void);
             static bool getMetrics(size_t index, uint16_t& out_max_duration_us);
 
-        private:
+        // private:
             static Task p_task[MAX_TASKS];
             static uint8_t p_task_count; //  Changed from size_t (2 bytes) to uint8_t (1 byte)
             static void executeTask(size_t index);

@@ -13,9 +13,9 @@
 
 extern uint32_t led_color;
 
-FixedPointReal_4    cSerial_Handler::p_speed        = FP4_RAW(250);
-FixedPointReal_4    cSerial_Handler::p_distance     = FP4_RAW(300);
-bool                cSerial_Handler::p_selection    = 0;
+// FixedPointReal_4    cSerial_Handler::p_speed        = FP4_RAW(250);
+// FixedPointReal_4    cSerial_Handler::p_distance     = FP4_RAW(300);
+// bool                cSerial_Handler::p_selection    = 0;
 
 uint8_t             cSerial_Handler::p_rx_buffer[64];
 uint8_t             cSerial_Handler::p_buffer_head;
@@ -78,11 +78,15 @@ uint32_t cSerial_Handler::loop()
                     case '}':
                         SH_PRINTLN( F( "Stage 2" ) );
                         #ifdef SERIAL_HANDLER_ECHO_COMMANDS
-                            for( ;p_buffer_head < RX_BUFFER_SIZE; p_buffer_head++)
                             {
-                                p_rx_buffer[p_buffer_head] = 0;
+                                uint8_t temp = p_buffer_head;
+                                for( ;p_buffer_head < RX_BUFFER_SIZE; p_buffer_head++)
+                                {
+                                    p_rx_buffer[p_buffer_head] = 0;
+                                }
+                                PrintBuffer( p_rx_buffer, RX_BUFFER_SIZE);
+                                p_buffer_head = temp;
                             }
-                            PrintBuffer( p_rx_buffer, RX_BUFFER_SIZE);
                         #endif
                         p_state++;
                         return 0;   // YIELD to other task
@@ -105,30 +109,35 @@ uint32_t cSerial_Handler::loop()
             return 2084;
         case 3: // Set Token value pointers
             SH_PRINTLN( F( "Stage 3" ) );
+            SH_PRINTLN( p_buffer_head )
             token_pointers[T_ID] = (unsigned char*) memmem_P( p_rx_buffer, p_buffer_head,  F("\"H\":") , 4);
             if( token_pointers[T_ID] )
                 token_pointers[T_ID] += 4;
             p_state++;
             return 0;   // YIELD to other task
         case 4:
+            SH_PRINTLN( F( "Stage 4" ) );
             token_pointers[T_N] = (unsigned char*) memmem_P( p_rx_buffer, p_buffer_head, F("\"N\":"), 4);
             if( token_pointers[T_N] )
                 token_pointers[T_N] += 4;
             p_state++;
             return 0;   // YIELD to other task
-        case 5:            
+        case 5:  
+            SH_PRINTLN( F( "Stage 5" ) );          
             token_pointers[T_D1] = (unsigned char*) memmem_P( p_rx_buffer, p_buffer_head, F("\"D1\":"), 5);
             if( token_pointers[T_D1] )
                 token_pointers[T_D1] += 5;
             p_state++;
             return 0;   // YIELD to other task
-        case 6:            
+        case 6:  
+            SH_PRINTLN( F( "Stage 6" ) );          
             token_pointers[T_D2] = (unsigned char*) memmem_P( p_rx_buffer, p_buffer_head, F("\"D2\":"), 5);
             if( token_pointers[T_D2] )
                 token_pointers[T_D2] += 5;
             p_state++;
             return 0;   // YIELD to other task
-        case 7:            
+        case 7:  
+            SH_PRINTLN( F( "Stage 7" ) );          
             token_pointers[T_D3] = (unsigned char*) memmem_P( p_rx_buffer, p_buffer_head, F("\"D3\":"), 5);
             if( token_pointers[T_D3] )
                 token_pointers[T_D3] += 5;
@@ -146,8 +155,11 @@ uint32_t cSerial_Handler::loop()
             myatoi( N,  token_pointers[T_N]  );
             SH_PRINTLN( N );
             myatoi( D1, token_pointers[T_D1] );
+            SH_PRINTLN( D1 );
             myatoi( D2, token_pointers[T_D2] );
+            SH_PRINTLN( D2 );
             myatoi( D3, token_pointers[T_D3] );
+            SH_PRINTLN( D3 );
             p_state++;
             return 0;   
         case 9:
@@ -344,7 +356,14 @@ void cSerial_Handler::N_102(uint16_t &D1, uint16_t &D2)
     s_command_struct s;
     s.source_id = SRC_SERIAL;
     s.drive.distance = FP4_RAW(0);
+    SH_PRINTLN( F("") );
+    SH_PRINT( D2 );
+
     s.drive.speed = (uint32_t)D2 * 4;
+
+    SH_PRINT( F(":") );
+    SH_PRINT( s.drive.speed.getRaw() >> 16 );
+    SH_PRINTLN( F("") );
     switch (D1) {
         case 1: s.cmd = DRIVE_FORWARD; break;
         case 2: s.cmd = DRIVE_BACKWARD; break;

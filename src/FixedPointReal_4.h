@@ -43,12 +43,12 @@
          * Replaces costly numeric base multiplication with an instant, single-cycle 
          * hardware bitwise shift left (`<< 16`) to move whole values into the upper Q16 window.
          */
-        FixedPointReal_4( uint8_t whole )  : _value( (int32_t)whole << 16 ) {}
-        FixedPointReal_4( int8_t whole )   : _value( (int32_t)whole << 16 ) {}
-        FixedPointReal_4( uint16_t whole ) : _value( (int32_t)whole << 16 ) {}
-        FixedPointReal_4( int16_t whole )  : _value( (int32_t)whole << 16 ) {}
-        FixedPointReal_4( uint32_t whole ) : _value( (int32_t)whole << 16 ) {}
-        FixedPointReal_4( int32_t whole )  : _value( (int32_t)whole << 16 ) {}
+        FixedPointReal_4( uint8_t whole )  : _value( ((int32_t)whole) << 16 ) {}
+        FixedPointReal_4( int8_t whole )   : _value( ((int32_t)whole) << 16 ) {}
+        FixedPointReal_4( uint16_t whole ) : _value( ((int32_t)whole) << 16 ) {}
+        FixedPointReal_4( int16_t whole )  : _value( ((int32_t)whole) << 16 ) {}
+        FixedPointReal_4( uint32_t whole ) : _value( ((int32_t)whole) << 16 ) {}
+        FixedPointReal_4( int32_t whole )  : _value( ((int32_t)whole) << 16 ) {}
 
         /**
          * @brief Dynamic Mixed Splitting Constructor.
