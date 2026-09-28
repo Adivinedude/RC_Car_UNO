@@ -88,7 +88,8 @@ uint32_t cCalibrated_Drive::state_machine()
                     
                     voltage[0] = 0;
                     voltage[1] = 0;
-                    voltage[2] = AnalogRead_Get() * FP4_RAW(0.0082);
+                    voltage[2] = AnalogRead_Get();
+                    voltage[2] *= FP4_RAW(0.0082);
                     p_inf_loop_breaker = 0; 
                     p_state++;  
                     return 0;   
@@ -195,8 +196,7 @@ uint32_t cCalibrated_Drive::state_machine()
                         cmd_duration = 0;
                         cmd_start_time = 0;
                     }
-                    p_state++;
-                    return 0;
+                    break;
 
                 default:
                     DRIVE_PRINT( F( "CD default state: " ) );

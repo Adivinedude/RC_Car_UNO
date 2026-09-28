@@ -2,29 +2,33 @@
     #define CONFIG_H
     #define COMMAND_HANDLER_FIFO_SIZE 8
     #define MAX_TASKS 6
-    
-    // #define DEBUG_USING_SERIAL  // Prevents the Serial.buffer from blocking task when printing debug information.
 
-    // #define CALIBRATE_ROBOT      // Enable direct write to pwm signals via IR remote, and last mile battery voltage via serial.
-    // #define DISABLE_DRIVE        // Disables wheel drive
+    #define DEBUG_THIS_APP
 
-    // #define DISABLE_IR_REMOTE    // Stops the kids from using the tv remote to control the car
+    #ifdef DEBUG_THIS_APP
+        // #define CALIBRATE_ROBOT      // Enable direct write to pwm signals via IR remote, and last mile battery voltage via serial.
 
-    // #define RANDOM_IR_INPUT      // Generate random valid IR inputs for load testing.
+        #define DEBUG_USING_SERIAL  // Prevents the Serial.buffer from blocking task when printing debug information.
 
-    // #define PROFILER 60             // Print average time for main loop to serial
+        #define DISABLE_DRIVE        // Disables wheel drive
 
-    // #define CAL_DRIVE_CMD_PRINT  // Print Calibrated_Drive debug information
+        // #define DISABLE_IR_REMOTE    // Stops the kids from using the tv remote to control the car
 
-    // #define MAIN_LOOP_PRINT      // Print Main Loop debug information
+        // #define RANDOM_IR_INPUT      // Generate random valid IR inputs for load testing.
 
-    // #define SERIAL_HANDLER_PRINT    // Print serial handler debug information
-    // #define SERIAL_HANDLER_ECHO_COMMANDS    // Echo all received commands
-    // #define SERIAL_HANDLER_BUFFER_PRINT_FULL // Print a detailed view of the buffer
-    
-    // #define POLLING_SCHEDULER_DISABLE_TASK_SKIPPING
-    // #define POLLING_SCHEDULER_IDENTIFY_MAX_INTERVAL
+        // #define PROFILER 60             // Print average time for main loop to serial
 
+        #define CAL_DRIVE_CMD_PRINT  // Print Calibrated_Drive debug information
+
+        // #define MAIN_LOOP_PRINT      // Print Main Loop debug information
+
+        // #define SERIAL_HANDLER_PRINT    // Print serial handler debug information
+        #define SERIAL_HANDLER_ECHO_COMMANDS    // Echo all received commands
+        // #define SERIAL_HANDLER_BUFFER_PRINT_FULL // Print a detailed view of the buffer
+        
+        #define POLLING_SCHEDULER_DISABLE_TASK_SKIPPING
+        // #define POLLING_SCHEDULER_IDENTIFY_MAX_INTERVAL
+    #endif
 
         #ifdef RANDOM_IR_INPUT
             #define RANDOM_IR_INPUT_INTERVAL 10 // ms between IR commands.

@@ -36,25 +36,48 @@
             // PIN_STBY 3, PIN_PWMA 5, PIN_PWMB 6, PIN_AIN1 7, PIN_BIN1 8 set to OUTPUT
             DDRD |= ( (1<<PD3) | (1<<PD5) | (1<<PD6) | (1<<PD7) ); 
             DDRB |=   (1<<PB0);
+
+            // 2. Enable BOTH COM0A1 (Pin 6) and COM0B1 (Pin 5) in Non-Inverting Fast PWM Mode
+            TCCR0A = (1 << WGM01) | (1 << WGM00);
+
+            // 3. Set the shared Prescaler to 64
+            TCCR0B = (1 << CS01) | (1 << CS00);
+            OCR0A = 0;
+            OCR0B = 0;
+
             Stop();
-        }     
+        }
+
         inline static void SetSpeedLeft ( unsigned char speed )
         {
             // analogWrite( PIN_PWMB, speed );
             // PIN_PWMB 6
-            DDRD    |=  (1<<PD6);
-            TCCR0A  |=  (1<<COM0A1)|(1<<WGM01)|(1<<WGM00);
-            TCCR0B  =   (1<<CS01)|(1<<CS00);
-            OCR0A   =   speed;
+            OCR0A = speed; // Pin 6 (PWMB)
+
+            if (speed == 0) {
+                // Drop pin immediately to bypass the 1-clock hardware Fast PWM spike
+                TCCR0A &= ~(1 << COM0A1);
+                PORTD  &= ~(1 << PD6);
+            } else {
+                // Re-attach timer cleanly to the output pin
+                TCCR0A |= (1 << COM0A1);
+            }
         }
+
         inline static void SetSpeedRight( unsigned char speed )
         {
             // analogWrite( PIN_PWMA, speed );
             // PIN_PWMA 5
-            DDRD    |=  (1<<PD5);
-            TCCR0A  |=  (1<<COM0B1)|(1<<WGM01)|(1<<WGM00);
-            TCCR0B  =   (1<<CS01)|(1<<CS00);
-            OCR0B   =   speed;
+            OCR0B = speed; // Pin 5 (PWMA)
+
+            if (speed == 0) {
+                // Drop pin immediately to bypass the 1-clock hardware Fast PWM spike
+                TCCR0A &= ~(1 << COM0B1);
+                PORTD  &= ~(1 << PD5);
+            } else {
+                // Re-attach timer cleanly to the output pin
+                TCCR0A |= (1 << COM0B1);
+            }
         }
         inline static void SetDirectionLeftFoward()    { PORTB |= (1 << PB0);  /* Sets Pin 8 HIGH */ }
         inline static void SetDirectionLeftBackward()  { PORTB &= ~(1 << PB0); /* Clears Pin 8 LOW */}
@@ -64,6 +87,7 @@
                                                 #ifndef DISABLE_DRIVE 
                                                     PORTD |= (1<<PD3);    /* Sets Pin 3 HIGH */ 
                                                 #endif
+                                                Resume();
                                                 }
         inline static void Stop()                      { PORTD &= ~(1<<PD3); Pause(); /* Clears Pin 3 LOW & stop PWMs*/ } 
         inline static void Pause()
@@ -76,9 +100,12 @@
         inline static void Resume()
         {
             // Reconnect timers to immediately resume the previous analogWrite() speeds
-            // PORTD &= ~( _BV(PD5) | _BV(PD6) );
-            TCCR0A |= ( _BV(COM0A1) | _BV(COM0B1) ); 
-            // DDRD |= ( _BV(PD5) | _BV(PD6) );
+            if (OCR0A > 0) {
+                TCCR0A |= (1 << COM0A1);
+            }
+            if (OCR0B > 0) {
+                TCCR0A |= (1 << COM0B1);
+            }
         }
         void static cmd( unsigned char command, unsigned char PWM_L, unsigned char PWM_R )
         {

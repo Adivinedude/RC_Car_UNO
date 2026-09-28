@@ -168,25 +168,28 @@ uint32_t cSerial_Handler::loop()
             SH_PRINTLN( N );
             switch( N )
             {
-                case 1:
+                case 1: // Select the motor to set the rotation direction and speed.
                     N_1( D1, D2, D3 );  
                     break;
-                case 3:
+                case 3: // Set the direction and speed of the car
                     N_3( D1, D2 );      
                     break;
-                case 4:
+                case 4: // Set the speed of the left and right motors separately.
                     N_4( D1, D2 );      
                     break;
-                case 5:
+                case 5: // Select the rotation angle of the servo motor.
                     N_5( D1, D2 );      
                     break;
-                case 21:
+                case 21: // Check whether an obstacle is detected.
                     N_21( D1 );
                     break;
-                case 110:
+                case 22: // Check the value of the infrared sensor
+                    break;
+                case 23: // Check if the car leaves the ground
+                case 110: // Clear all the functions being executed, and do not enter the standby mode
                     send_ok();
                     break;
-                case 100:
+                case 100: // Clear all functions being executed
                     {
                         s_command_struct stop_pkt;
                         stop_pkt.cmd = DRIVE_STOP;
@@ -194,10 +197,15 @@ uint32_t cSerial_Handler::loop()
                         cCommand_Handler::push( stop_pkt );
                     }
                     break;
-                case 102:
+                case 101: // Switch the car mode
+                    break;
+                
+                case 102: // Make the car move in a certain direction at the default maximum speed.
                     N_102( D1, D2 );    
                     break;
-                case 106:
+                case 104: // Adjust the tracking sensitivity of the car.
+                    break;
+                case 106: // Set the rotation direction of the camera.
                     N_106( D1 );
                     break;
             }
@@ -357,31 +365,25 @@ void cSerial_Handler::N_102(uint16_t &D1, uint16_t &D2)
     s_command_struct s;
     s.source_id = SRC_SERIAL;
     s.drive.distance = FP4_RAW(0);
+
     SH_PRINTLN( F("") );
     SH_PRINT( D2 );
 
     s.drive.speed = (uint32_t)D2 * 4;
-    s.drive.speed += FP4_RAW(0.0001);
 
     SH_PRINT( F(":") );
     SH_PRINT_FR4( s.drive.speed );
     SH_PRINTLN( F("") );
+    
     switch (D1) {
-        case 1: s.cmd = DRIVE_FORWARD; break;
-        case 2: s.cmd = DRIVE_BACKWARD; break;
-        case 3: s.cmd = DRIVE_LEFT_SPIN; break;
-        case 4: s.cmd = DRIVE_RIGHT_SPIN; break;
-        case 5: s.cmd = DRIVE_LEFT_TURN; break;
-        // Note: if dual commands are needed for mixed turning steps, they can be stacked here.
-        case 6:
-            s.cmd = DRIVE_LEFT_TURN;
-            s.drive.speed = -(int32_t)s.drive.speed;
-            break;
-        case 7: s.cmd = DRIVE_RIGHT_TURN; break;
-        case 8:
-            s.cmd = DRIVE_RIGHT_TURN;
-            s.drive.speed = -(int32_t)s.drive.speed;
-            break;
+        case 1: s.cmd = DRIVE_FORWARD;      break;
+        case 2: s.cmd = DRIVE_BACKWARD;     break;
+        case 3: s.cmd = DRIVE_LEFT_SPIN;    break;
+        case 4: s.cmd = DRIVE_RIGHT_SPIN;   break;
+        case 5: s.cmd = DRIVE_LEFT_TURN;    break;
+        case 6: s.cmd = DRIVE_LEFT_TURN;    break;
+        case 7: s.cmd = DRIVE_RIGHT_TURN;   break;
+        case 8: s.cmd = DRIVE_RIGHT_TURN;   break;
         default:
             led_color = 0x01FF0000;
             s.cmd = DRIVE_STOP;

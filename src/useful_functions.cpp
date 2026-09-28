@@ -29,7 +29,7 @@ bool AnalogRead_Start(uint8_t channel)
     channel &= 0x07;
     
     // 2. Clear the old input channel bits (lower 4 bits) while preserving the reference settings
-    ADMUX &= 0xF0;
+    ADMUX = (1 << REFS1) | (1 << REFS0) | channel;  
     
     // 3. Set the new input channel pin selection
     ADMUX |= channel;
@@ -37,7 +37,7 @@ bool AnalogRead_Start(uint8_t channel)
     // 4. Configure the ADC Control and Status Register A (ADCSRA):
     // - ADEN  = 1: Power on and enable the ADC hardware module
     // - ADPS2, ADPS1, ADPS0 = 111: Set clock prescaler to 128 (16MHz / 128 = 125kHz optimal accuracy)
-    ADCSRA = (1 << ADEN) | (1 << ADPS2) | (1 << ADPS1) | (1 << ADPS0);
+    ADCSRA |= (1 << ADEN) | (1 << ADPS2) | (1 << ADPS1) | (1 << ADPS0);
     
     // 5. Start the conversion cycle by setting the ADSC (ADC Start Conversion) bit
     ADCSRA |= (1 << ADSC);
