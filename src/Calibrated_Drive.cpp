@@ -71,8 +71,7 @@ uint32_t cCalibrated_Drive::state_machine()
                         p_pwm[1] = 0;
                         return 0;
                     }
-                    DRIVE_PRINT( "state:" );
-                    DRIVE_PRINTLN( p_state );
+                    DRIVE_PRINTLN( F( "CD state: 0" ) );
                     AnalogRead_Start( 3 );
                     p_state++;
                     // 104 microseconds = 208 scheduler ticks at 0.5us resolution
@@ -82,11 +81,10 @@ uint32_t cCalibrated_Drive::state_machine()
                 case 1:  // Process and extract ADC conversion bits
                     if( AnalogRead_Busy() )
                     {
-                        Serial.println(F("ADC Sleep") );
+                        DRIVE_PRINTLN( F("ADC Sleep") );
                         return 0;   // Yield execution context back to system
                     }
-                    DRIVE_PRINT( "state:" );
-                    DRIVE_PRINTLN( p_state );
+                    DRIVE_PRINTLN( F( "CD state: 1" ) );
                     
                     voltage[0] = 0;
                     voltage[1] = 0;
@@ -96,8 +94,7 @@ uint32_t cCalibrated_Drive::state_machine()
                     return 0;   
                 
                 case 2: // Apply calibration offsets for spin maneuvers
-                    DRIVE_PRINT( "state:" );
-                    DRIVE_PRINTLN( p_state );
+                    DRIVE_PRINTLN( F( "CD state: 2" ) );
                     switch( p_command )
                     {
                         case DRIVE_RIGHT_SPIN:
@@ -116,38 +113,41 @@ uint32_t cCalibrated_Drive::state_machine()
                     return 0;   
 
                 case 3: // Determine Left side target profile parameters
-                    DRIVE_PRINT( "state:" );
-                    DRIVE_PRINTLN( p_state );
+                    DRIVE_PRINTLN( F( "CD state: 3" ) );
                     DRIVE_PRINT( "Battery: " );
-                    DRIVE_PRINTLN( voltage[2] );
+                    DRIVE_PRINT_FR4( voltage[2] );
+                    DRIVE_PRINTLN( F("") );
                     DRIVE_PRINT( "\tSpeed request: ");
-                    DRIVE_PRINTLN( p_speed );
+                    DRIVE_PRINT_FR4( p_speed );
+                    DRIVE_PRINTLN( F("") );
 
                     voltage[0] = Get_voltage_needed_for_speed( LEFT_WHEELS, p_speed);
 
                     DRIVE_PRINT( "\tleft_wheel v: ");
-                    DRIVE_PRINTLN( voltage[0] );
-
+                    DRIVE_PRINT_FR4( voltage[0] );
+                    DRIVE_PRINTLN( F("") );
+                    
                     if( voltage[0] > voltage[2] )
                     {
                         p_speed = Get_speed_produced_by_voltage( LEFT_WHEELS, voltage[2] );
                         p_speed -= p_inf_loop_breaker;  
                         p_inf_loop_breaker++;
                         DRIVE_PRINT( "\t\tleft speed: ");
-                        DRIVE_PRINTLN( p_speed );
+                        DRIVE_PRINT_FR4( p_speed );
+                        DRIVE_PRINTLN( F("") );
                         return 0;   
                     }
                     p_state++;  
                     return 0;
                 
                 case 4: // Determine Right side target profile parameters
-                    DRIVE_PRINT( "state:" );
-                    DRIVE_PRINTLN( p_state );
+                    DRIVE_PRINTLN( F( "CD state: 4" ) );
 
                     voltage[1] = Get_voltage_needed_for_speed( RIGHT_WHEELS, p_speed);
 
                     DRIVE_PRINT( "\tright_wheel v: ");
-                    DRIVE_PRINTLN( voltage[1] );
+                    DRIVE_PRINT_FR4( voltage[1] );
+                    DRIVE_PRINTLN( F("") );
 
                     if( voltage[1] > voltage[2] )
                     {
@@ -155,7 +155,8 @@ uint32_t cCalibrated_Drive::state_machine()
                         p_speed -= p_inf_loop_breaker; 
                         p_inf_loop_breaker++;
                         DRIVE_PRINT( "\tright speed: ");
-                        DRIVE_PRINTLN( p_speed );
+                        DRIVE_PRINT_FR4( p_speed );
+                        DRIVE_PRINTLN( F("") );
                         p_state--;  // Bounce back to re-verify Left side parameters
                         return 0;   
                     }
@@ -163,18 +164,20 @@ uint32_t cCalibrated_Drive::state_machine()
                     return 0;   
 
                 case 5: // Process direct fast integer bits conversions
-                    DRIVE_PRINT( "state:" );
-                    DRIVE_PRINTLN( p_state );
+                    DRIVE_PRINTLN( F( "CD state: 5" ) );
                     p_pwm[0] = (uint8_t)((voltage[0].getRaw() * 255) / voltage[2].getRaw()); 
                     p_state++;
                     return 0;
                 case 6:
+                    DRIVE_PRINTLN( F( "CD state: 6" ) );
                     p_pwm[1] = (uint8_t)((voltage[1].getRaw() * 255) / voltage[2].getRaw());   
                     p_state++;
                     return 0;
                 case 7:
+                    DRIVE_PRINTLN( F( "CD state: 7" ) );
                     DRIVE_PRINT( "p_distance:" );
-                    DRIVE_PRINTLN( p_distance );
+                    DRIVE_PRINT_FR4( p_distance );
+                    DRIVE_PRINTLN( F("") );
                     
                     // Division-by-zero protection added
                     if( p_distance != 0 && p_speed.getRaw() > 0 )
@@ -196,7 +199,7 @@ uint32_t cCalibrated_Drive::state_machine()
                     return 0;
 
                 default:
-                    DRIVE_PRINT( "state:" );
+                    DRIVE_PRINT( F( "CD default state: " ) );
                     DRIVE_PRINTLN( p_state );
                     break;                
             }
@@ -214,15 +217,15 @@ uint32_t cCalibrated_Drive::state_machine()
     DRIVE_PRINT( "CMD: " );
     DRIVE_PRINTX( p_command, HEX );
     DRIVE_PRINT( "  distance: ");
-    DRIVE_PRINT( p_distance );
+    DRIVE_PRINT_FR4( p_distance );
     DRIVE_PRINT( "  speed: " );
-    DRIVE_PRINT( p_speed );
+    DRIVE_PRINT_FR4( p_speed );
     DRIVE_PRINT( "  V0: " );
-    DRIVE_PRINT( voltage[0] );
+    DRIVE_PRINT_FR4( voltage[0] );
     DRIVE_PRINT( "  V1: " );
-    DRIVE_PRINT( voltage[1] );
+    DRIVE_PRINT_FR4( voltage[1] );
     DRIVE_PRINT( "  V2: " );
-    DRIVE_PRINT( voltage[2] );
+    DRIVE_PRINT_FR4( voltage[2] );
     DRIVE_PRINT( "  PWM0: " );
     DRIVE_PRINT( p_pwm[0] );
     DRIVE_PRINT( "  PWM1: " );

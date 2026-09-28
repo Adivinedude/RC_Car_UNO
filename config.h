@@ -34,10 +34,12 @@
             #define DRIVE_PRINT(s)      Serial.print(s);
             #define DRIVE_PRINTX(s,t)   Serial.print(s,t);
             #define DRIVE_PRINTLN(s)    Serial.println(s);
+            #define DRIVE_PRINT_FR4(s)  s.printTo(Serial);
         #else
             #define DRIVE_PRINT(s)
             #define DRIVE_PRINTX(s,t)
             #define DRIVE_PRINTLN(s)
+            #define DRIVE_PRINT_FR4(s)  
         #endif
 
         #ifdef MAIN_LOOP_PRINT
@@ -54,11 +56,13 @@
             #define SH_PRINT(s)      Serial.print(s);
             #define SH_PRINTX(s,t)   Serial.print(s,t);
             #define SH_PRINTLN(s)    Serial.println(s);
+            #define SH_PRINT_FR4(s)  s.printTo(Serial);
             #define SH_PRINT_BUF(a,b)   cSerial_Handler::PrintBuffer(a, b);
         #else
             #define SH_PRINT(s)
             #define SH_PRINTX(s,t)
             #define SH_PRINTLN(s)
+            #define SH_PRINT_FR4(s)
             #define SH_PRINT_BUF()
         #endif
 #endif

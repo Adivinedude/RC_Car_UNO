@@ -140,13 +140,3 @@ void loop() {
     #endif
     MLOOP_PRINTLN('e');
 }
-
-int main(void) {
-    init();
-    setup();
-    while(1)
-    {
-        loop();
-    }
-    return 0;
-}

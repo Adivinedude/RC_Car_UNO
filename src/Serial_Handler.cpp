@@ -35,8 +35,9 @@ uint32_t cSerial_Handler::loop()
     static uint16_t D2;
     static uint16_t D3;
     static uint32_t timeout = 0;
-    if( p_state > 1 && time_ticks - timeout > 200000 ) // 100ms timeout
+    if( p_state == 2 && time_ticks - timeout > 200000 ) // 100ms timeout
     {
+        SH_PRINTLN( F("Timeout") );
         p_state = 0;
         timeout = time_ticks;
     }
@@ -360,9 +361,10 @@ void cSerial_Handler::N_102(uint16_t &D1, uint16_t &D2)
     SH_PRINT( D2 );
 
     s.drive.speed = (uint32_t)D2 * 4;
+    s.drive.speed += FP4_RAW(0.0001);
 
     SH_PRINT( F(":") );
-    SH_PRINT( s.drive.speed.getRaw() >> 16 );
+    SH_PRINT_FR4( s.drive.speed );
     SH_PRINTLN( F("") );
     switch (D1) {
         case 1: s.cmd = DRIVE_FORWARD; break;

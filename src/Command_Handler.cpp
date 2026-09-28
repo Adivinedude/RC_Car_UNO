@@ -130,7 +130,7 @@ uint32_t cCommand_Handler::loop()
                         {
                             Serial.print('{');
                             Serial.print((char*)cSerial_Handler::token_pointers[T_ID]);
-                            Serial.print(cUltraSonic_Handler::measurment.distance);
+                            cUltraSonic_Handler::measurment.distance.printTo(Serial);
                             Serial.print('}');
                         }
                     }
