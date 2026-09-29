@@ -2,6 +2,11 @@
 #define TB6612_h
     #include "../config.h"
     #include <avr/io.h> // Pulls in raw register addresses
+
+    #ifdef DEBUG_TB6612
+        #include "HardwareSerial.h"
+    #endif
+
     #define LEFT_WHEELS false
     #define RIGHT_WHEELS true
     enum eDRIVE_COMMANDS 
@@ -33,6 +38,7 @@
         cTB6612() = delete;
         inline static void setup()
         { 
+            TB_PRINTLN( F( "TBSETUP" ) );
             // PIN_STBY 3, PIN_PWMA 5, PIN_PWMB 6, PIN_AIN1 7, PIN_BIN1 8 set to OUTPUT
             DDRD |= ( (1<<PD3) | (1<<PD5) | (1<<PD6) | (1<<PD7) ); 
             DDRB |=   (1<<PB0);
@@ -50,6 +56,9 @@
 
         inline static void SetSpeedLeft ( unsigned char speed )
         {
+            TB_PRINT( F( "TBSetSL: " ) );
+            TB_PRINTLN( speed );
+
             // analogWrite( PIN_PWMB, speed );
             // PIN_PWMB 6
             OCR0A = speed; // Pin 6 (PWMB)
@@ -66,6 +75,9 @@
 
         inline static void SetSpeedRight( unsigned char speed )
         {
+            TB_PRINT( F( "TBSetSR: " ) );
+            TB_PRINTLN( speed );
+
             // analogWrite( PIN_PWMA, speed );
             // PIN_PWMA 5
             OCR0B = speed; // Pin 5 (PWMA)
@@ -79,19 +91,27 @@
                 TCCR0A |= (1 << COM0B1);
             }
         }
-        inline static void SetDirectionLeftFoward()    { PORTB |= (1 << PB0);  /* Sets Pin 8 HIGH */ }
-        inline static void SetDirectionLeftBackward()  { PORTB &= ~(1 << PB0); /* Clears Pin 8 LOW */}
-        inline static void SetDirectionRightFoward()   { PORTD |= (1 << PD7);  /* Sets Pin 7 HIGH */ }
-        inline static void SetDirectionRightBackward() { PORTD &= ~(1 << PD7); /* Clears Pin 7 LOW */}
-        inline static void Start()                     {  
-                                                #ifndef DISABLE_DRIVE 
-                                                    PORTD |= (1<<PD3);    /* Sets Pin 3 HIGH */ 
-                                                #endif
-                                                Resume();
-                                                }
-        inline static void Stop()                      { PORTD &= ~(1<<PD3); Pause(); /* Clears Pin 3 LOW & stop PWMs*/ } 
+        inline static void SetDirectionLeftFoward()    { PORTB |= (1 << PB0);  /* Sets Pin 8 HIGH */    TB_PRINTLN( F( "TBSetDLF" ) ); }
+        inline static void SetDirectionLeftBackward()  { PORTB &= ~(1 << PB0); /* Clears Pin 8 LOW */   TB_PRINTLN( F( "TBSetDLB" ) ); }
+        inline static void SetDirectionRightFoward()   { PORTD |= (1 << PD7);  /* Sets Pin 7 HIGH */    TB_PRINTLN( F( "TBSetDRF" ) ); }
+        inline static void SetDirectionRightBackward() { PORTD &= ~(1 << PD7); /* Clears Pin 7 LOW */   TB_PRINTLN( F( "TBSetDRB" ) ); }
+        inline static void Start()
+        {  
+            TB_PRINTLN( F( "TBStart" ) );
+            #ifndef DISABLE_DRIVE 
+                PORTD |= (1<<PD3);    /* Sets Pin 3 HIGH */ 
+            #endif
+            Resume();
+        }
+        inline static void Stop()
+        { 
+            TB_PRINTLN( F( "TBStop" ) );
+            PORTD &= ~(1<<PD3); /* SET Pin 3 LOW & stop PWMs*/
+            Pause();  
+        } 
         inline static void Pause()
         {
+            TB_PRINTLN( F( "TBPause" ) );
             // Disconnect timers and force the PWM pins LOW
             TCCR0A &= ~( _BV(COM0A1) | _BV(COM0B1) ); 
             PORTD &= ~( _BV(PD5) | _BV(PD6) );
@@ -99,6 +119,7 @@
         }
         inline static void Resume()
         {
+            TB_PRINTLN( F( "TBResume" ) );
             // Reconnect timers to immediately resume the previous analogWrite() speeds
             if (OCR0A > 0) {
                 TCCR0A |= (1 << COM0A1);
