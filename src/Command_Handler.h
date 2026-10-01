@@ -25,6 +25,19 @@
         SRC_AUTOPILOT
     };
 
+    enum DIRECTION_IDENTIFIERS : uint8_t
+    {
+        CH_LEFT_DIRECTION_BIT = 0x01,
+        CH_RIGHT_DIRECTION_BIT = 0X02
+    };
+
+    enum SPEED_CONTROL_IDENTIFIERS : uint8_t
+    {
+        CH_DIRECTION_BITS = 0,
+        CH_SPEED_LEFT,
+        CH_SPEED_RIGHT
+    };
+
     /**
      * @enum eSYSTEM_COMMANDS
      * @brief System commands sequential expansion starting directly from the drive list EOL.
@@ -48,26 +61,27 @@
         
         union 
         {
-            // Layout 1: Kinematics (cmd < DRIVE_EOL)
+            // Layout 1: Drive controls (cmd < DRIVE_EOL)
             struct {
                 FixedPointReal_4 distance;
                 FixedPointReal_4 speed;
             } drive;
 
-            // Layout 2: Actuators (cmd == CMD_SERVO_JOG)
+            // Layout 2: Servo absolute Move (cmd == CMD_SERVO_JOG)
             struct {
                 uint8_t id;
                 uint8_t angle;
             } servo_angle;
 
-            // Layout 3: Actuators (cmd == CMD_SERVO_MOVE)
+            // Layout 3: Servo relitave Move (cmd == CMD_SERVO_MOVE)
             struct {
                 uint8_t cmd;
             } servo_cmd;
 
-            // Layout 4: Sensors (cmd == CMD_ULTRASONIC_CHECK)
+            // Layout 4: Distance Sensors (cmd == CMD_ULTRASONIC_CHECK)
             struct {
                 uint8_t type;
+                FixedPointReal_4 distance;
             } sensor;
 
             uint32_t raw_payload[2]; 
@@ -110,6 +124,7 @@
         uint8_t request_type;
     };
 
+
     class cCommand_Handler
     {
         public:
@@ -120,7 +135,7 @@
         private:
             // Input sequencing queue
             static FixedFIFO< s_command_struct, COMMAND_HANDLER_FIFO_SIZE> p_fifo;    
-            static uint8_t p_state;        
+            static uint8_t p_state;  
 
             // Flat Asynchronous Transaction Registry Array
             static s_pending_request p_registry[REGISTRY_MAX_PENDING];

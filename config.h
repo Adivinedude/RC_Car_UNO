@@ -2,6 +2,8 @@
     #define CONFIG_H
     #define COMMAND_HANDLER_FIFO_SIZE 8
     #define MAX_TASKS 6
+    #define RAMP_STEP 1
+    #define WHEEL_BASE_WIDTH_MM 120
 
     #define DEBUG_THIS_APP
 
@@ -19,6 +21,8 @@
         // #define PROFILER 60             // Print average time for main loop to serial
 
         #define CAL_DRIVE_CMD_PRINT  // Print Calibrated_Drive debug information
+
+        #define DEBUG_TB6612
 
         // #define MAIN_LOOP_PRINT      // Print Main Loop debug information
 
@@ -68,5 +72,13 @@
             #define SH_PRINTLN(s)
             #define SH_PRINT_FR4(s)
             #define SH_PRINT_BUF()
+        #endif
+
+        #ifdef DEBUG_TB6612
+            #define TB_PRINT(s)      Serial.print(s);
+            #define TB_PRINTLN(s)    Serial.println(s);
+        #else
+            #define TB_PRINT(s)
+            #define TB_PRINTLN(s)
         #endif
 #endif

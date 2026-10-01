@@ -9,7 +9,7 @@ s_pose   cNavigation::target_pose;
 uint32_t cNavigation::last_update_time = 0;
 bool     cNavigation::is_navigating = false;
 
-// Hook into your global PollingScheduler clock pulse variable
+// Hook into global PollingScheduler clock pulse variable
 extern uint32_t time_ticks;
 
 void cNavigation::setup(FixedPointReal_4 start_x, FixedPointReal_4 start_y, int16_t start_theta) {
