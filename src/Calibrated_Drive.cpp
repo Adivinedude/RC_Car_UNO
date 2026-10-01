@@ -10,6 +10,7 @@ uint32_t            cCalibrated_Drive::cmd_duration    = 0;
 uint32_t            cCalibrated_Drive::cmd_start_time  = 0;
 uint8_t             cCalibrated_Drive::p_state         = 0;
 uint8_t             cCalibrated_Drive::p_command       = 0;
+uint8_t             cCalibrated_Drive::p_current_command = 0;
 FixedPointReal_4    cCalibrated_Drive::p_distance;
 FixedPointReal_4    cCalibrated_Drive::p_speed;
 
@@ -22,8 +23,9 @@ uint32_t         cCalibrated_Drive::last_odom_ticks;   ///< Timestamp of last ex
 
 enum COMMAND_HANDLER_STATES 
 {
-    CH_IDLE     = 0x00,
-    CH_PAUSE    = 0x01
+    CH_IDLE         = 0,
+    CH_PAUSE,
+    CH_PROCESSING
 };
 
 void cCalibrated_Drive::setup()
@@ -36,15 +38,14 @@ void cCalibrated_Drive::cmd( uint8_t command, FixedPointReal_4 distance, FixedPo
     p_command = command;
     p_distance = distance;
     p_speed = speed;
+    p_state = 0;    // Launch the command calculation process
 }
 
 uint32_t cCalibrated_Drive::state_machine()
 {
-    static FixedPointReal_4 voltage[3];
-    static uint16_t         p_inf_loop_breaker;
-
-    // 1. Process instant control states that bypass calculations
-    if( p_command <= DRIVE_RESUME ){
+// 1. Process instant control commands
+    if( p_command <= DRIVE_RESUME )
+    {
         switch( p_command )
         {
             case DRIVE_IDLE:
@@ -63,235 +64,258 @@ uint32_t cCalibrated_Drive::state_machine()
                 break;
         }
     } else {  
-        // 2. Process directional commands sitting
+// 2. Process directional commands
         #ifndef CALIBRATE_ROBOT
-            switch( p_state )
-            {        
-                case 0:  // Start the analog conversion profile
-                    if( p_speed == 0 )
-                    { 
-                        p_state = 10;
-                        p_pwm_target[0] = 0;
-                        p_pwm_target[1] = 0;
-                        return 0;   // Yield to other task
-                    }
-                    DRIVE_PRINTLN( F( "CD state: 0" ) );
-                    AnalogRead_Start( 3 );
-                    p_state++;
-                    // 104 microseconds = 208 scheduler ticks at 0.5us resolution
-                    return 208; 
-                break;
-
-                case 1:  // Process and extract ADC conversion bits
-                    if( AnalogRead_Busy() )
-                    {
-                        DRIVE_PRINTLN( F("ADC Sleep") );
-                        return 0;   // Yield to other task
-                    }
-                    DRIVE_PRINTLN( F( "CD state: 1" ) );
-                    
-                    voltage[0] = 0;
-                    voltage[1] = 0;
-                    voltage[2] = AnalogRead_Get();
-                    voltage[2] *= FP4_RAW(0.0082);
-                    p_inf_loop_breaker = 0; 
-                    p_state++;  
-                    return 0;   // Yield to other task   
-                
-                case 2: // Apply calibration offsets for spin maneuvers
-                    DRIVE_PRINTLN( F( "CD state: 2" ) );
-                    switch( p_command )
-                    {
-                        case DRIVE_RIGHT_SPIN:
-                        case DRIVE_LEFT_SPIN:
-                            if( p_speed < 125 )
-                                p_speed = 125;
-
-                            p_distance *= interpolateUniformTable(  p_speed, 
-                                                                    Linear_Step_Spin_Offset, 
-                                                                    Linear_Step_Spin_Slope,
-                                                                    LINEAR_STEP_TABLE_SIZE, 
-                                                                    SPIN_TABLE_START, 
-                                                                    SPIN_TABLE_STEP);      
-                    }
-                    p_state++;  
-                    return 0;   // Yield to other task   
-
-                case 3: // Determine Left side target profile parameters
-                    DRIVE_PRINTLN( F( "CD state: 3" ) );
-                    DRIVE_PRINT( "Battery: " );
-                    DRIVE_PRINT_FR4( voltage[2] );
-                    DRIVE_PRINTLN( F("") );
-                    DRIVE_PRINT( "\tSpeed request: ");
-                    DRIVE_PRINT_FR4( p_speed );
-                    DRIVE_PRINTLN( F("") );
-
-                    voltage[0] = Get_voltage_needed_for_speed( LEFT_WHEELS, p_speed);
-
-                    DRIVE_PRINT( "\tleft_wheel v: ");
-                    DRIVE_PRINT_FR4( voltage[0] );
-                    DRIVE_PRINTLN( F("") );
-                    
-                    if( voltage[0] > voltage[2] )
-                    {
-                        p_speed = Get_speed_produced_by_voltage( LEFT_WHEELS, voltage[2] );
-                        p_speed -= p_inf_loop_breaker;  
-                        p_inf_loop_breaker++;
-                        DRIVE_PRINT( "\t\tleft speed: ");
-                        DRIVE_PRINT_FR4( p_speed );
-                        DRIVE_PRINTLN( F("") );
-                        return 0;   // Yield to other task   
-                    }
-                    p_state++;  
-                    return 0;   // Yield to other task
-                
-                case 4: // Determine Right side target profile parameters
-                    DRIVE_PRINTLN( F( "CD state: 4" ) );
-
-                    voltage[1] = Get_voltage_needed_for_speed( RIGHT_WHEELS, p_speed);
-
-                    DRIVE_PRINT( "\tright_wheel v: ");
-                    DRIVE_PRINT_FR4( voltage[1] );
-                    DRIVE_PRINTLN( F("") );
-
-                    if( voltage[1] > voltage[2] )
-                    {
-                        p_speed = Get_speed_produced_by_voltage( RIGHT_WHEELS, voltage[2] );
-                        p_speed -= p_inf_loop_breaker; 
-                        p_inf_loop_breaker++;
-                        DRIVE_PRINT( "\tright speed: ");
-                        DRIVE_PRINT_FR4( p_speed );
-                        DRIVE_PRINTLN( F("") );
-                        p_state--;  // Bounce back to re-verify Left side parameters
-                        return 0;   // Yield to other task   
-                    }
-                    p_state++;  
-                    return 0;   // Yield to other task   
-
-                case 5: // Process direct fast integer bits conversions
-                    DRIVE_PRINTLN( F( "CD state: 5" ) );
-                    p_pwm_target[0] = (uint8_t)((voltage[0].getRaw() * 255) / voltage[2].getRaw()); 
-                    p_state++;
-                    return 0;   // Yield to other task
-                case 6:
-                    DRIVE_PRINTLN( F( "CD state: 6" ) );
-                    p_pwm_target[1] = (uint8_t)((voltage[1].getRaw() * 255) / voltage[2].getRaw());   
-                    p_state++;
-                    return 0;   // Yield to other task
-                case 7:
-                    DRIVE_PRINTLN( F( "CD state: 7" ) );
-                    DRIVE_PRINT( "p_distance:" );
-                    DRIVE_PRINT_FR4( p_distance );
-                    DRIVE_PRINTLN( F("") );
-                    
-                    // Process distance commands. and protect from divide by zero.
-                    if( p_distance != 0 && p_speed.getRaw() > 0 )
-                    {
-                        // 1 second = 2,000,000 scheduler ticks (0.5us base).
-                        cmd_duration = ((uint64_t)p_distance.getRaw() * 2000000ULL) / p_speed.getRaw();
-                        cmd_start_time = time_ticks;
-                        
-                        DRIVE_PRINT( "cmd_duration ticks:" );
-                        DRIVE_PRINTLN( cmd_duration );
-                    }
-                    else
-                    {
-                        // process jog commands
-                        cmd_duration = 0;
-                        cmd_start_time = 0;
-                    }
-                    break;
-                case 8:
-                    // give each p_pwm_target the proper sign (+/-)
-                    switch( p_command )
-                    {
-                        case DRIVE_RIGHT_BACKWARD:
-                        case DRIVE_LEFT_BACKWARD:
-                        case DRIVE_BACKWARD:
-                            p_pwm_target[0] *= -1;
-                            p_pwm_target[1] *= -1;
-                            break;
-                        case DRIVE_LEFT_SPIN:
-                            p_pwm_target[0] *= -1;
-                            break;
-                        case DRIVE_RIGHT_SPIN:
-                            p_pwm_target[1] *= -1;
-                            break;
-                    }
-                    p_state++;
-                    return 0;
-                case 9:
-                    DRIVE_PRINT( "CMD: " );
-                    DRIVE_PRINTX( p_command, HEX );
-                    DRIVE_PRINT( "  distance: ");
-                    DRIVE_PRINT_FR4( p_distance );
-                    DRIVE_PRINT( "  speed: " );
-                    DRIVE_PRINT_FR4( p_speed );
-                    DRIVE_PRINT( "  V0: " );
-                    DRIVE_PRINT_FR4( voltage[0] );
-                    DRIVE_PRINT( "  V1: " );
-                    DRIVE_PRINT_FR4( voltage[1] );
-                    DRIVE_PRINT( "  V2: " );
-                    DRIVE_PRINT_FR4( voltage[2] );
-                    DRIVE_PRINT( "  PWM0: " );
-                    DRIVE_PRINT( p_pwm_current[0] );
-                    DRIVE_PRINT( "  PWM1: " );
-                    DRIVE_PRINT( p_pwm_current[1] );
-                    DRIVE_PRINT( " start: " );
-                    DRIVE_PRINT( cmd_start_time );
-                    DRIVE_PRINT( "  duration: ");
-                    DRIVE_PRINTLN( cmd_duration );
-                    p_state++;
-                    return 0;
-                default:
-                    DRIVE_PRINT( F( "CD default state: " ) );
-                    DRIVE_PRINTLN( p_state );
-                    break;                
+            if( p_state < 10 )
+            {
+                return process_calculations();
             }
         #else
-            p_pwm_current[0] = (uint8_t)p_distance;
+            p_pwm_current[0] = (uint8_t)p_distance; // calibration procedure
             p_pwm_current[1] = (uint8_t)p_speed;
             cmd_duration = 6000000UL; // Fallback: 3 seconds * 2,000,000 ticks/sec
             cmd_start_time = time_ticks;
+            return 0;
         #endif
     }
-
-
-    if( p_state >= 8
-        &&  p_pwm_current[0] == p_pwm_target[0] 
-        &&  p_pwm_current[1] == p_pwm_target[1] )
-    {
-        p_state = 10;
-        // p_command = DRIVE_IDLE;
-        return 0;   // Yield to other task
-    } else {
-        // Left side speed ramp
-        int16_t delta = p_pwm_target[0] - p_pwm_current[0];
-        if (delta > 0) 
-        {
-            p_pwm_current[0] += (delta > RAMP_STEP) ? RAMP_STEP : delta;
-        } else if (delta < 0) 
-        {
-            p_pwm_current[0] += (delta < -RAMP_STEP) ? -RAMP_STEP : delta;
-        }
-        //right side speed ramp
-        delta = p_pwm_target[1] - p_pwm_current[1];
-        if (delta > 0) 
-        {
-            p_pwm_current[1] += (delta > RAMP_STEP) ? RAMP_STEP : delta;
-        } else if (delta < 0) 
-        {
-            p_pwm_current[1] += (delta < -RAMP_STEP) ? -RAMP_STEP : delta;
-        }
-    }
-
-    cTB6612::cmd(   p_command, 
+// 3. Process speed ramp rate intervals
+    process_command_changes();
+    cTB6612::cmd(   p_current_command, 
                     (uint8_t)abs(p_pwm_current[0]), 
                     (uint8_t)abs(p_pwm_current[1]) 
                 ); 
 
     update_odometry(); 
-    return 1960;    // wait 1.96ms before incrementing the speed ramp again.
+    return CAL_RAMP_RATE;    // wait before incrementing the speed ramp again.
+}
+
+void cCalibrated_Drive::process_command_changes()
+{
+    if(     p_pwm_current[0] == p_pwm_target[0] 
+        &&  p_pwm_current[1] == p_pwm_target[1] )
+    {
+        return;
+    } else {
+        // Left side speed ramp
+        int16_t delta = p_pwm_target[0] - p_pwm_current[0];
+        if (delta > 0) 
+        {
+            p_pwm_current[0] += (delta > CAL_RAMP_STEP) ? CAL_RAMP_STEP : delta;
+        } else if (delta < 0) 
+        {
+            p_pwm_current[0] += (delta < -CAL_RAMP_STEP) ? -CAL_RAMP_STEP : delta;
+        }
+        //right side speed ramp
+        delta = p_pwm_target[1] - p_pwm_current[1];
+        if (delta > 0) 
+        {
+            p_pwm_current[1] += (delta > CAL_RAMP_STEP) ? CAL_RAMP_STEP : delta;
+        } else if (delta < 0) 
+        {
+            p_pwm_current[1] += (delta < -CAL_RAMP_STEP) ? -CAL_RAMP_STEP : delta;
+        }
+
+        // // check if the signs match, if they do we can safely change the command.
+        // if(    ( p_pwm_current[0] ^ p_pwm_target[0] > 0 )
+        //     && ( p_pwm_current[1] ^ p_pwm_target[1] > 0 ) )
+        if(     ( ((uint8_t*) &p_pwm_target[0])[3] ^ ((uint8_t*)&p_pwm_current[0])[3]) & 0x80
+            &&  ( ((uint8_t*) &p_pwm_target[1])[3] ^ ((uint8_t*)&p_pwm_current[1])[3]) & 0x80
+        )
+        {
+            p_current_command = p_command;
+        }
+    }
+}
+
+uint32_t cCalibrated_Drive::process_calculations()
+{
+    static FixedPointReal_4 voltage[3];
+    static uint16_t         p_inf_loop_breaker;
+
+    switch( p_state )
+    {        
+        case 0:  // Start the analog conversion profile
+            if( p_speed == 0 )
+            { 
+                p_state = 10;
+                p_pwm_target[0] = 0;
+                p_pwm_target[1] = 0;
+                return 0;   // Yield to other task
+            }
+            DRIVE_PRINTLN( F( "CD state: 0" ) );
+            AnalogRead_Start( 3 );
+            p_state++;
+            // 104 microseconds = 208 scheduler ticks at 0.5us resolution
+            return 208; 
+        break;
+
+        case 1:  // Process and extract ADC conversion bits
+            if( AnalogRead_Busy() )
+            {
+                DRIVE_PRINTLN( F("ADC Sleep") );
+                return 0;   // Yield to other task
+            }
+            DRIVE_PRINTLN( F( "CD state: 1" ) );
+            
+            voltage[0] = 0;
+            voltage[1] = 0;
+            voltage[2] = AnalogRead_Get();
+            voltage[2] *= FP4_RAW(0.0082);
+            p_inf_loop_breaker = 0; 
+            p_state++;  
+            return 0;   // Yield to other task   
+        
+        case 2: // Apply calibration offsets for spin maneuvers
+            DRIVE_PRINTLN( F( "CD state: 2" ) );
+            switch( p_command )
+            {
+                case DRIVE_RIGHT_SPIN:
+                case DRIVE_LEFT_SPIN:
+                    if( p_speed < 125 )
+                        p_speed = 125;
+
+                    p_distance *= interpolateUniformTable(  p_speed, 
+                                                            Linear_Step_Spin_Offset, 
+                                                            Linear_Step_Spin_Slope,
+                                                            LINEAR_STEP_TABLE_SIZE, 
+                                                            SPIN_TABLE_START, 
+                                                            SPIN_TABLE_STEP);      
+            }
+            p_state++;  
+            return 0;   // Yield to other task   
+
+        case 3: // Determine Left side target profile parameters
+            DRIVE_PRINTLN(  F( "CD state: 3" ) );
+            DRIVE_PRINT(    F( "Battery: " ) );
+            DRIVE_PRINT_FR4( voltage[2] );
+            DRIVE_PRINTLN(  F("") );
+            DRIVE_PRINT(    F( "\tSpeed request: ") );
+            DRIVE_PRINT_FR4( p_speed );
+            DRIVE_PRINTLN(  F("") );
+
+            voltage[0] = Get_voltage_needed_for_speed( LEFT_WHEELS, p_speed);
+
+            DRIVE_PRINT(    F( "\tleft_wheel v: " ) );
+            DRIVE_PRINT_FR4( voltage[0] );
+            DRIVE_PRINTLN(  F("") );
+            
+            if( voltage[0] > voltage[2] )
+            {
+                p_speed = Get_speed_produced_by_voltage( LEFT_WHEELS, voltage[2] );
+                p_speed -= p_inf_loop_breaker;  
+                p_inf_loop_breaker++;
+                DRIVE_PRINT(    F( "\t\tleft speed: " ) );
+                DRIVE_PRINT_FR4( p_speed );
+                DRIVE_PRINTLN(  F("") );
+                return 0;   // Yield to other task   
+            }
+            p_state++;  
+            return 0;   // Yield to other task
+        
+        case 4: // Determine Right side target profile parameters
+            DRIVE_PRINTLN( F( "CD state: 4" ) );
+
+            voltage[1] = Get_voltage_needed_for_speed( RIGHT_WHEELS, p_speed);
+
+            DRIVE_PRINT( F( "\tright_wheel v: " ) );
+            DRIVE_PRINT_FR4( voltage[1] );
+            DRIVE_PRINTLN( F("") );
+
+            if( voltage[1] > voltage[2] )
+            {
+                p_speed = Get_speed_produced_by_voltage( RIGHT_WHEELS, voltage[2] );
+                p_speed -= p_inf_loop_breaker; 
+                p_inf_loop_breaker++;
+                DRIVE_PRINT( F( "\tright speed: " ) );
+                DRIVE_PRINT_FR4( p_speed );
+                DRIVE_PRINTLN( F("") );
+                p_state--;  // Bounce back to re-verify Left side parameters
+                return 0;   // Yield to other task   
+            }
+            p_state++;  
+            return 0;   // Yield to other task   
+
+        case 5: // Process direct fast integer bits conversions
+            DRIVE_PRINTLN( F( "CD state: 5" ) );
+            p_pwm_target[0] = (uint8_t)((voltage[0].getRaw() * 255) / voltage[2].getRaw()); 
+            p_state++;
+            return 0;   // Yield to other task
+        case 6:
+            DRIVE_PRINTLN( F( "CD state: 6" ) );
+            p_pwm_target[1] = (uint8_t)((voltage[1].getRaw() * 255) / voltage[2].getRaw());   
+            p_state++;
+            return 0;   // Yield to other task
+        case 7:
+            DRIVE_PRINTLN( F( "CD state: 7" ) );
+            DRIVE_PRINT( F( "p_distance:" ) );
+            DRIVE_PRINT_FR4( p_distance );
+            DRIVE_PRINTLN( F("") );
+            
+            // Process distance commands. and protect from divide by zero.
+            if( p_distance != 0 && p_speed.getRaw() > 0 )
+            {
+                // 1 second = 2,000,000 scheduler ticks (0.5us base).
+                cmd_duration = ((uint64_t)p_distance.getRaw() * 2000000ULL) / p_speed.getRaw();
+                cmd_start_time = time_ticks;
+                
+                DRIVE_PRINT( F( "cmd_duration ticks:" ) );
+                DRIVE_PRINTLN( cmd_duration );
+            }
+            else
+            {
+                // process jog commands
+                cmd_duration = 0;
+                cmd_start_time = 0;
+            }
+            return 0;
+        case 8:
+            // give each p_pwm_target the proper sign (+/-)
+            switch( p_command )
+            {
+                case DRIVE_RIGHT_BACKWARD:
+                case DRIVE_LEFT_BACKWARD:
+                case DRIVE_BACKWARD:
+                    p_pwm_target[0] *= -1;
+                    p_pwm_target[1] *= -1;
+                    break;
+                case DRIVE_LEFT_SPIN:
+                    p_pwm_target[0] *= -1;
+                    break;
+                case DRIVE_RIGHT_SPIN:
+                    p_pwm_target[1] *= -1;
+                    break;
+            }
+            p_state++;
+            return 0;
+        case 9:
+            DRIVE_PRINT( F( "CMD: " ) );
+            DRIVE_PRINTX( p_command, HEX );
+            DRIVE_PRINT( F( "  distance: " ) );
+            DRIVE_PRINT_FR4( p_distance );
+            DRIVE_PRINT( F( "  speed: " ) );
+            DRIVE_PRINT_FR4( p_speed );
+            DRIVE_PRINT( F( "  V0: " ) );
+            DRIVE_PRINT_FR4( voltage[0] );
+            DRIVE_PRINT( F( "  V1: " ) );
+            DRIVE_PRINT_FR4( voltage[1] );
+            DRIVE_PRINT( F( "  V2: " ) );
+            DRIVE_PRINT_FR4( voltage[2] );
+            DRIVE_PRINT( F( "  PWM0: " ) );
+            DRIVE_PRINT( p_pwm_current[0] );
+            DRIVE_PRINT( F( "  PWM1: " ) );
+            DRIVE_PRINT( p_pwm_current[1] );
+            DRIVE_PRINT( F( " start: " ) );
+            DRIVE_PRINT( cmd_start_time );
+            DRIVE_PRINT( F( "  duration: " ) );
+            DRIVE_PRINTLN( cmd_duration );
+            p_state++;
+            return 0;
+        default:
+            DRIVE_PRINT( F( "CD default state: " ) );
+            DRIVE_PRINTLN( p_state );
+            break;                
+    }
+    return 0;
 }
 
 uint32_t cCalibrated_Drive::loop()
@@ -380,7 +404,8 @@ FixedPointReal_4 cCalibrated_Drive::Get_speed_produced_by_voltage(bool channel, 
     }
 }
 
-void cCalibrated_Drive::resetPose(FixedPointReal_4 x, FixedPointReal_4 y, int16_t theta) {
+void cCalibrated_Drive::resetPosition(FixedPointReal_4 x, FixedPointReal_4 y, int16_t theta) 
+{
     p_x = x;
     p_y = y;
     while (theta >= 360) theta -= 360;
@@ -430,7 +455,10 @@ void cCalibrated_Drive::update_odometry() {
     if (p_command == DRIVE_LEFT_SPIN  || p_command == DRIVE_RIGHT_SPIN ||
         p_command == DRIVE_LEFT_TURN  || p_command == DRIVE_RIGHT_TURN) 
     {
-        FixedPointReal_4 deg_per_mm_factor = 180.0f / (3.14159265f * WHEEL_BASE_WIDTH_MM);
+        // FixedPointReal_4 deg_per_mm_factor = 180.0 / (3.14159265 * WHEEL_BASE_WIDTH_MM);
+        // 180 / (3.14 * 120)   = 180 / 376.8 = 0.4777
+        // 
+        FixedPointReal_4 deg_per_mm_factor = FP4_RAW(180.0) / ( FP4_PI * WHEEL_BASE_WIDTH_MM);
         FixedPointReal_4 diff_speed        = right_speed - left_speed;
         FixedPointReal_4 delta_deg         = diff_speed * deg_per_mm_factor * dt;
         

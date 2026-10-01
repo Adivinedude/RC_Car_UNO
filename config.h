@@ -2,7 +2,8 @@
     #define CONFIG_H
     #define COMMAND_HANDLER_FIFO_SIZE 8
     #define MAX_TASKS 6
-    #define RAMP_STEP 1
+    #define CAL_RAMP_STEP 1
+    #define CAL_RAMP_RATE 1000
     #define WHEEL_BASE_WIDTH_MM 120
 
     #define DEBUG_THIS_APP

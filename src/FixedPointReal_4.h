@@ -6,6 +6,7 @@
 
 
     #define FP4_RAW(val) FixedPointReal_4( (int32_t)( (val) * 65536.0 ), true)
+    #define FP4_PI FP4_RAW(3.1416)
 
     class FixedPointReal_4{
     private:
