@@ -35,13 +35,7 @@ uint32_t cSerial_Handler::loop()
     static uint16_t D2;
     static uint16_t D3;
     static uint32_t timeout = 0;
-    if( p_state == 2 && time_ticks - timeout > 200000 ) // 100ms timeout
-    {
-        SH_PRINTLN( F("Timeout") );
-        p_state = 0;
-        timeout = time_ticks;
-    }
-    
+
     switch( p_state )
     {
         case 0: // clear Serial rx data buffer.
@@ -70,7 +64,13 @@ uint32_t cSerial_Handler::loop()
             }
             return 1042;    
 
-        case 2: // wait for last data, or buffer full error
+        case 2: // wait for last of the data, or buffer full error, or a timeout error
+            if( time_ticks - timeout > 200000 ) // 100ms timeout
+            {
+                SH_PRINTLN( F("Timeout") );
+                p_state = 0;
+            }
+
             if( Serial.available() )
             {
                 c = Serial.read();
@@ -109,7 +109,7 @@ uint32_t cSerial_Handler::loop()
             }
             return 2084;
         case 3: // Set Token value pointers
-            SH_PRINTLN( F( "Stage 3" ) );
+            SH_PRINT( F( "Stage 3: buf size: " ) );
             SH_PRINTLN( p_buffer_head )
             token_pointers[T_ID] = (unsigned char*) memmem_P( p_rx_buffer, p_buffer_head,  F("\"H\":") , 4);
             if( token_pointers[T_ID] )
@@ -376,14 +376,14 @@ void cSerial_Handler::N_102(uint16_t &D1, uint16_t &D2)
     SH_PRINTLN( F("") );
     
     switch (D1) {
-        case 1: s.cmd = DRIVE_FORWARD;      break;
-        case 2: s.cmd = DRIVE_BACKWARD;     break;
-        case 3: s.cmd = DRIVE_LEFT_SPIN;    break;
-        case 4: s.cmd = DRIVE_RIGHT_SPIN;   break;
-        case 5: s.cmd = DRIVE_LEFT_TURN;    break;
-        case 6: s.cmd = DRIVE_LEFT_TURN;    break;
-        case 7: s.cmd = DRIVE_RIGHT_TURN;   break;
-        case 8: s.cmd = DRIVE_RIGHT_TURN;   break;
+        case 1: s.cmd = DRIVE_FORWARD;          break;
+        case 2: s.cmd = DRIVE_BACKWARD;         break;
+        case 3: s.cmd = DRIVE_LEFT_SPIN;        break;
+        case 4: s.cmd = DRIVE_RIGHT_SPIN;       break;
+        case 5: s.cmd = DRIVE_LEFT_FOWARD;      break;
+        case 6: s.cmd = DRIVE_LEFT_BACKWARD;    break;
+        case 7: s.cmd = DRIVE_RIGHT_FOWARD;     break;
+        case 8: s.cmd = DRIVE_RIGHT_BACKWARD;   break;
         default:
             led_color = 0x01FF0000;
             s.cmd = DRIVE_STOP;

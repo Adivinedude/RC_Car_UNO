@@ -6,104 +6,159 @@ cUltraSonic_Handler::sUS_Report cUltraSonic_Handler::measurment = {0, 0};
 
 void cUltraSonic_Handler::setup()
 {
+    US_PRINTLN( F( "USsetup()" ) );
     p_state = 0;
-    DDRB |= (1<<PB5);   // pinMode(13, OUTPUT)
-    DDRB &= ~(1<<PB4);  // pinMode(12, INPUT);
+    DDRB  |=  (1<<PB5); // pinMode(13, OUTPUT)  // trigger
+    PORTB &= ~(1<<PB5); // SET pin 13 LOW       // trigger: OFF
+
+    DDRB  &= ~(1<<PB4); // pinMode(12, INPUT);  // echo
 }
 
 uint32_t cUltraSonic_Handler::loop() {
-    static uint16_t last_loop_time, fire_time, echo_time;
-    uint16_t timeout_time;
+    static uint16_t start_of_window,            // Time stamp for begining polling window
+                    end_of_window,              // Time stamp for end of polling window
+                    window_length,              // Total duration to wait before high speed polling
+                    start_of_timeout_period,    // Time stamp used for pin change timeouts
+                    fire_time,                  // Time stamp for when the echo pin goes from LOW to HIGH
+                    echo_time,                  // Time stamp for when the echo pin goes from HIGH to LOW   **** not used
+                    t0;                         // Time to sleep before the high speed poller starts
 
     switch (p_state) {
         case 0: // idle, waiting on command
             return 0; // YIELD to other task
 
-        case 1: // start measurment - SET the TRIGGER pin HIGH to start the first pulse.
-        case 4: // start measurment - SET the TRIGGER pin HIGH to start the first pulse.
-            PORTB |= (1 << PB5); // SET the TRIGGER pin HIGH
-            fire_time = TCNT1;   // STORE the current time
-            
-            // Only initialize values on the first pulse (state 1)
-            if (p_state == 1) {
-                echo_time = 0; // initialize remaining values
-                last_loop_time = 0;
-                measurment = {0, 0};
+        case 1: // start pulse - SET the TRIGGER pin HIGH to start the pulse.
+        case 4: 
+            US_PRINT( F( "US state " ) );
+            US_PRINTLN( p_state );
+            if( p_state == 1 ) 
+            {
+            // State 1
+                start_of_window = 0;    // Initalize time stamps
+                end_of_window   = 0;    
+                window_length   = 0;
+                fire_time       = 0;
+                echo_time       = 0; 
+                t0              = 0;        
+                measurment = {0, 0};    // reset the final output
+            } else {
+            // State 4
+                fire_time = 0;
+                echo_time = 0;
             }
-            p_state++; // advance to the next state
-            [[fallthrough]]; // fall through into state 2/5 so we don't miss the pin transition.
 
-        case 2: // SET the TRIGGER pin LOW once we detect the ECHO pin has went high.
-        case 5: // SET the TRIGGER pin LOW once we detect the ECHO pin has went high.
-        /*BUG BUG BUG */
-            timeout_time = TCNT1 + 1000; // Pre-calculated absolute expiration to reduce instructions
-            do {
-                if (PINB & (1 << PB4)) // check if the ECHO pin is HIGH
+            // trigger the pulse
+            PORTB |= (1 << PB5);                // SET the TRIGGER pin HIGH
+            start_of_timeout_period = TCNT1;    // STORE the time to compare to later
+
+            // WAIT for the hold time to expire
+            while(TCNT1 - start_of_timeout_period < ULTRASONIC_TRIGGER_HOLD){}    
+            PORTB  &=  ~(1 << PB5);             // SET the TRIGGER pin LOW
+            
+            p_state++; // advance to the next state
+            [[fallthrough]]
+        case 2: // start measurement - monitor the echo pin for LOW to HIGH transision.
+        case 5:
+            US_PRINT( F( "US state " ) );
+            US_PRINTLN( p_state );
+            // This will only timeout with a hardware failue. I.E. echo pin never goes high
+            while( (uint16_t)(TCNT1 - start_of_timeout_period) < ULTRASONIC_TIMEOUT_PIN_HIGH )
+            {
+                if (PINB & (1 << PB4) ) // check if the ECHO pin is HIGH
                 {
-                    fire_time = TCNT1;   // STORE the moment the ECHO pin went HIGH
-                    PORTB &= ~(1 << PB5); // SET the TRIGGER pin LOW
-                    
-                    // If we just finished the first trigger pulse sequence
+                    US_PRINTLN( F( "US echo pin: HIGH" ) );
+                    fire_time = TCNT1;                  // STORE the moment the pin went high
+                    start_of_timeout_period = TCNT1;    // Reset the timeout period
                     if (p_state == 2) {
-                        last_loop_time = fire_time; // STORE the initial loop start time.
-                        p_state = 3; // advance to the next state.
-                        return US_COARSE_RES_TICKS; // WAIT defined coarse resolution before polling again.
-                    }
-                    
-                    // Otherwise, we are processing the second trigger pulse sequence (state 5)
-                    p_state = 6; // advance to the next state.
-                    
-                    // Account for sampling delay using our macro to scale offsets dynamically
-                    uint16_t total_offset = US_COARSE_RES_TICKS + 175 + 100;
-                    
-                    // Handle the case where echo time can be less than our calculated delay offset
-                    if (echo_time > total_offset) {
-                        return echo_time - total_offset;
+                    // State 2
+                        start_of_window = TCNT1;    // STORE the initial loop start time.
+                        p_state = 3;                // advance to the next state.
+                        US_PRINTLN( F( "US state 3" ) );
+                        return ULTRASONIC_COARSE_RESOLUTION; // WAIT defined coarse resolution before polling again.
                     } else {
-                        // Jumps cleanly to case 6 without giving up CPU time or nesting loops
-                        goto jump_to_case_6; 
+                    // State 5
+                        p_state = 6; // advance to the next state.
+                        // Adjust the start time of the high speed polling routine.
+                        // Because we do not know if we are moving foward or backwards, we will assume the worst
+                        // case, and account for an earlier echo.
+                        t0 = window_lenght - ULTRASONIC_WINDOW_START_ADJ;
+
+                        // Then because we shifted the window foward, we need to widen it so cover the new width.
+                        window_length += ULTRASONIC_WINDOW_START_ADJ;
+
+                        // And finally, because we don't know the direction of travel, we have to assum the worst
+                        // case, and account for a late echo
+                        window_length += ULTRASONIC_WINDOW_END_ADJ;
+
+                        // Handle the case where echo time can be less than our calculated start adjustment.
+                        if (end_of_window - start_of_window <= ULTRASONIC_WINDOW_START_ADJ) {
+                            goto jump_to_case_6; // Jumps cleanly to case 6 without sleeping
+                        } else {
+                            return t0;  // sleep for the calculated time
+                        }
                     }
                 }
-            /* BUG BUG BUG */ // There is no guarantee that the loop will see every tick of TCNT1. it can easily miss the timeout_time.
-            } while (TCNT1 != timeout_time);
-
-            measurment.status = STATUS_FLAG::TIMEOUT; // error flag
+            };
+           
+            USL_PRINT( F( "US TIMEOUT " ) );
+            USL_PRINTLN( p_state );
+            measurment.status = STATUS::DONE | STATUS::TIMEOUT; // error flag
             p_state = 0; // Reset state machine
-            return 0; // YIELD to other task
+            return ULTRASONIC_COOLOFF_PERIOD; // Enforce delay before next measurment
 
-        case 3: // check for the HIGH/LOW transition on the ECHO pin every coarse iteration
-            if (!(PINB & (1 << PB4))) // CHECK if the ECHO pin has went LOW
-            {
-                echo_time = TCNT1 - fire_time; // STORE the accurate duration the ECHO pin was HIGH.
+        case 3: // Start Low Speed Polling. check for the HIGH/LOW transition on the ECHO pin
+            US_PRINT( F( "." ) );
+            if( !( PINB & ( 1 << PB4 ) ) ) // CHECK if the ECHO pin has went LOW
+            {   
+                // STORE the inaccurate duration the ECHO pin was HIGH. 
+                // Only used for debug, compiler will optmize away
+                echo_time = TCNT1 - fire_time; 
+                window_length = end_of_window - start_of_window;
+                USL_PRINT( F( "US3 echo (uS): ") );
+                USL_PRINTLN( echo_time / 2 );
                 p_state = 4; // advance to the next state.
-                return 60000; // wait 30ms before firing another pulse to allow multiple echo to dissipate.
+                return ULTRASONIC_COOLOFF_PERIOD; // wait COOLOFF_PERIOD before firing another pulse to allow multiple echo to dissipate.
             }
-            last_loop_time = TCNT1; // STORE the current time.
+            end_of_window = TCNT1; // STORE the current time.
             
             // If the echo has not returned within the time allowed, Set the timeout error flag.
-            if ((uint16_t)(TCNT1 - fire_time) > 11662) {
+            if ((uint16_t)(TCNT1 - start_of_timeout_period ) > ULTRASONIC_TIMEOUT_ECHO) {
                 p_state = 0; // Reset state machine
-                measurment.status = STATUS_FLAG::TIMEOUT; // error flag
+                measurment.status = STATUS::DONE | STATUS::TIMEOUT; // error flag
+                return ULTRASONIC_COOLOFF_PERIOD;
             }
-            return US_COARSE_RES_TICKS;
+            return ULTRASONIC_COARSE_RESOLUTION;
 
-        case 6: // check for the HIGH/LOW transition on the ECHO pin
+        case 6: // Start High Speed Polling, check for the HIGH/LOW transition on the ECHO pin
         jump_to_case_6: 
-            // Last_loop_time will now be used as the timeout value for the HIGH/LOW transition of the ECHO pin
-            last_loop_time = echo_time + 275; 
-            do {
+            US_PRINTLN( F( "US state 6" ) );
+            while( (uint16_t)( TCNT1 - start_of_timeout_period ) < window_length )
+            {
                 if (!(PINB & (1 << PB4))) // CHECK if the ECHO pin has went LOW
                 {
                     // Calculation how long the ECHO pin was HIGH.
-                    measurment.distance = (FixedPointReal_4((uint16_t)(TCNT1 - fire_time)) * FP4_RAW(0.1715)) / 2;
+                    echo_time = TCNT1 - fire_time;
+                    echo_time /= 2;
+                    measurment.distance = ((FixedPointReal_4)(echo_time)) * FP4_RAW(0.1715);
+                    USL_PRINT( F( "US6 echo (uS):" ) );
+                    USL_PRINTLN( echo_time );
+                    USL_PRINT( F( "d:" ) );
+                    USL_PRINT_FR4( measurment.distance );
+                    USL_PRINTLN( F( "" ) );
+                    measurment.status = STATUS::DONE;
                     p_state = 0; // Reset the state machine
-                    return 0; // YIELD to other task
+                    return ULTRASONIC_COOLOFF_PERIOD; // YIELD to other task
                 }
-            } while ((uint16_t)(TCNT1 - fire_time) < last_loop_time);
+            };
+            measurment.status |= STATUS::LATE;
+            if( TCNT1 - start_of_timeout_period < ULTRASONIC_TIMEOUT_ECHO )
+            {
+                USL_PRINT( F( "US TIMEOUT 6" ) );
 
-            p_state = 0; // Reset state machine
-            measurment.status = STATUS_FLAG::TIMEOUT; // error flag
-            return 0; // YIELD to other task
+                p_state = 0; // Reset state machine
+                measurment.status = STATUS::DONE | STATUS::TIMEOUT;
+                return ULTRASONIC_COOLOFF_PERIOD; // YIELD to other task
+            }
 
         default:
             p_state = 0;
@@ -114,4 +169,5 @@ uint32_t cUltraSonic_Handler::loop() {
 void cUltraSonic_Handler::StartMeasurment()
 {
     p_state = 1;
+    measurment = {0,0};
 }

@@ -1,8 +1,8 @@
 #ifndef ULTRASONIC_HANDLER_H
 #define ULTRASONIC_HANDLER_H
+    #include "../config.h"
     #include "FixedPointReal_4.h"
 
-    #define US_COARSE_RES_TICKS 583
 
     class cUltraSonic_Handler
     {
@@ -13,10 +13,11 @@
                 uint8_t status;
                 FixedPointReal_4 distance;
             };
-            enum STATUS_FLAG
+            enum STATUS
             {
-                COMPLETE        = 1,               
-                TIMEOUT         = 2
+                DONE    = 0x01,               
+                TIMEOUT = 0x02,
+                LATE    = 0x04
             };
 
             static void     setup();

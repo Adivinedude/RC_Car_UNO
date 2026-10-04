@@ -1,17 +1,35 @@
 #ifndef CONFIG_H
-    #define CONFIG_H
+#define CONFIG_H
+    // number of commands to store
     #define COMMAND_HANDLER_FIFO_SIZE 8
-    #define MAX_TASKS 6
-    #define CAL_RAMP_STEP 1
-    #define CAL_RAMP_RATE 1000
-    #define WHEEL_BASE_WIDTH_MM 120
 
+    // number of task to run
+    #define MAX_TASKS 6
+
+    // pwm ramp speed
+    #define CAL_RAMP_STEP 1
+    #define CAL_RAMP_CYCLE_TIME 1000
+
+    // position calculations
+    #define WHEEL_BASE_WIDTH_MM 120.0
+
+    // ultrasonic sensor parameters (values are in ticks, 0.5us)
+    #define ULTRASONIC_TRIGGER_HOLD         20
+    #define ULTRASONIC_TIMEOUT_PIN_HIGH     200
+    #define ULTRASONIC_TIMEOUT_ECHO         56000    
+    #define ULTRASONIC_COARSE_RESOLUTION    250
+    #define ULTRASONIC_COOLOFF_PERIOD       120000
+    #define ULTRASONIC_WINDOW_START_ADJ     150
+    #define ULTRASONIC_WINDOW_END_ADJ       150
+
+    // Enable/Disable Serial debugging
     #define DEBUG_THIS_APP
 
+    // Debug options
     #ifdef DEBUG_THIS_APP
         // #define CALIBRATE_ROBOT      // Enable direct write to pwm signals via IR remote, and last mile battery voltage via serial.
 
-        #define DEBUG_USING_SERIAL  // Prevents the Serial.buffer from blocking task when printing debug information.
+        #define DEBUG_USING_SERIAL   // Prevents the Serial.buffer from blocking task when printing debug information.
 
         #define DISABLE_DRIVE        // Disables wheel drive
 
@@ -19,20 +37,27 @@
 
         // #define RANDOM_IR_INPUT      // Generate random valid IR inputs for load testing.
 
-        // #define PROFILER 60             // Print average time for main loop to serial
+        // #define PROFILER 60          // Print average time for main loop to serial
 
-        #define CAL_DRIVE_CMD_PRINT  // Print Calibrated_Drive debug information
+        // #define CAL_DRIVE_CMD_PRINT  // Print Calibrated_Drive debug information
 
-        #define DEBUG_TB6612
+        // #define DEBUG_TB6612
 
         // #define MAIN_LOOP_PRINT      // Print Main Loop debug information
 
         // #define SERIAL_HANDLER_PRINT    // Print serial handler debug information
-        #define SERIAL_HANDLER_ECHO_COMMANDS    // Echo all received commands
+        // #define SERIAL_HANDLER_ECHO_COMMANDS    // Echo all received commands
         // #define SERIAL_HANDLER_BUFFER_PRINT_FULL // Print a detailed view of the buffer
         
         #define POLLING_SCHEDULER_DISABLE_TASK_SKIPPING
-        // #define POLLING_SCHEDULER_IDENTIFY_MAX_INTERVAL
+        #define POLLING_SCHEDULER_IDENTIFY_MAX_INTERVAL
+
+        // #define DEBUG_TB6612
+
+        #define DEBUG_ULTRASONIC
+        // #define DEBUG_ULTRASONIC_LITE
+        // #define SERIAL_RX_BUFFER_SIZE 128
+        #include "HardwareSerial.h"
     #endif
 
         #ifdef RANDOM_IR_INPUT
@@ -81,5 +106,25 @@
         #else
             #define TB_PRINT(s)
             #define TB_PRINTLN(s)
+        #endif
+
+        #ifdef DEBUG_ULTRASONIC
+            #define DEBUG_ULTRASONIC_LITE
+
+            #define US_PRINT(s)      Serial.print(s);
+            #define US_PRINTLN(s)    Serial.println(s);
+        #else
+            #define US_PRINT(s)
+            #define US_PRINTLN(s)
+        #endif
+
+        #ifdef DEBUG_ULTRASONIC_LITE
+            #define USL_PRINT(s)      Serial.print(s);
+            #define USL_PRINTLN(s)    Serial.println(s);
+            #define USL_PRINT_FR4(s)  s.printTo(Serial);
+        #else
+            #define USL_PRINT(s)
+            #define USL_PRINTLN(s)
+            #define USL_PRINT_FR4(s)
         #endif
 #endif

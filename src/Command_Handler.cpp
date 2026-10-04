@@ -71,7 +71,6 @@ void cCommand_Handler::push( s_command_struct s )
         }
 
         // If list was completely empty, we trigger the physical hardware pulse immediately
-        cUltraSonic_Handler::measurment.status = 0;
         cUltraSonic_Handler::StartMeasurment();
         p_state |= CH_WAIT_FOR_SENSOR;
         return;
@@ -107,7 +106,7 @@ uint32_t cCommand_Handler::loop()
     // --- STATE: Non-Blocking Telemetry Broadcast Delivery ---
     if (p_state & CH_WAIT_FOR_SENSOR)
     {
-        if (cUltraSonic_Handler::measurment.status == cUltraSonic_Handler::COMPLETE)
+        if (cUltraSonic_Handler::measurment.status & cUltraSonic_Handler::STATUS::DONE)
         {
             // MULTIPLEXED DELIVERY LOOP: Iterate across all registered listeners
             for (uint8_t i = 0; i < p_registry_count; i++)

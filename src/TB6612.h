@@ -22,14 +22,13 @@
 
         DRIVE_LEFT_FOWARD,
         DRIVE_LEFT_BACKWARD,
+        
         DRIVE_RIGHT_FOWARD,
         DRIVE_RIGHT_BACKWARD,
 
         DRIVE_LEFT_SPEED,
         DRIVE_RIGHT_SPEED,
 
-        DRIVE_LEFT_TURN,
-        DRIVE_RIGHT_TURN,
         DRIVE_EOL
     };
 
@@ -105,13 +104,13 @@
         }
         inline static void Stop()
         { 
-            TB_PRINTLN( F( "TBStop" ) );
+            // TB_PRINTLN( F( "TBStop" ) );
             PORTD &= ~(1<<PD3); /* SET Pin 3 LOW & stop PWMs*/
             Pause();  
         } 
         inline static void Pause()
         {
-            TB_PRINTLN( F( "TBPause" ) );
+            // TB_PRINTLN( F( "TBPause" ) );
             // Disconnect timers and force the PWM pins LOW
             TCCR0A &= ~( _BV(COM0A1) | _BV(COM0B1) ); 
             PORTD &= ~( _BV(PD5) | _BV(PD6) );
@@ -130,7 +129,6 @@
         }
         void static cmd( unsigned char command, unsigned char PWM_L, unsigned char PWM_R )
         {
-            //ToDo: optmize with a lookup table to function pointers.
             switch( command )
             {
                 case DRIVE_FORWARD:
@@ -168,21 +166,17 @@
                     Pause();
                     break;
                 case DRIVE_LEFT_FOWARD:
+                case DRIVE_RIGHT_FOWARD:
                     SetDirectionLeftFoward();
                     SetSpeedLeft( PWM_L );
-                    Start();
-                    break;
-                case DRIVE_LEFT_BACKWARD:
-                    SetDirectionLeftBackward();
-                    SetSpeedLeft( PWM_L );
-                    Start();
-                    break;
-                case DRIVE_RIGHT_FOWARD:
                     SetDirectionRightFoward();
                     SetSpeedRight( PWM_R );
                     Start();
                     break;
+                case DRIVE_LEFT_BACKWARD:
                 case DRIVE_RIGHT_BACKWARD:
+                    SetDirectionLeftBackward();
+                    SetSpeedLeft( PWM_L );
                     SetDirectionRightBackward();
                     SetSpeedRight( PWM_R );
                     Start();
@@ -193,16 +187,6 @@
                     break;
                 case DRIVE_RIGHT_SPEED:
                     SetSpeedRight( PWM_R );
-                    Start();
-                    break;
-                case DRIVE_LEFT_TURN:
-                    SetSpeedLeft(  PWM_L / 2 );    // divide speed by 2
-                    SetSpeedRight( PWM_R );
-                    Start();
-                    break;
-                case DRIVE_RIGHT_TURN:
-                    SetSpeedLeft(  PWM_L );
-                    SetSpeedRight( PWM_R / 2 );    // divide speed by 2
                     Start();
                     break;
                 default:

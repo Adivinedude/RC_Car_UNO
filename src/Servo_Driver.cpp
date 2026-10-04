@@ -26,7 +26,7 @@ void cServo_Driver::setup()
 
 uint32_t cServo_Driver::loop()
 {
-    int16_t delta = (int16_t)p_target_value - pulse_compare_value;
+    int16_t delta;
     // apply min,max limits
     if( p_target_value < 31)
     {
@@ -37,6 +37,7 @@ uint32_t cServo_Driver::loop()
         p_target_value = 156;
     }
     // set rate of change
+    delta = (int16_t)p_target_value - pulse_compare_value;
     if (delta > 5)
     {
         pulse_compare_value += 5;

@@ -5,6 +5,7 @@
 #include <Adafruit_NeoPixel.h>
 #include "src/PollingScheduler.h"
 #include "src/Servo_Driver.h"
+#include "src/UltraSonic_Handler.h"
 
 #ifdef CALIBRATE_ROBOT
     #include <EEPROM.h>
@@ -39,7 +40,6 @@ void setup() {
     GRB_LED.show();
 
     DDRD &= ~(1<<PD2);  // pinMode(2, INPUT );
-    DDRB |= (1<<PB5);   // pinMode(13, OUTPUT );
 
     ReadBatteryVoltage_setup();
     PollingScheduler::begin();
@@ -49,20 +49,29 @@ void setup() {
         Serial.print( "Battery ");
         Serial.println( BatteryVoltage );
     #else
+        // task 0
         #ifndef DISABLE_IR_REMOTE
             cIR_Handler::setup();
             PollingScheduler::addTask( cIR_Handler::loop );
         #endif
+        // task 1
         cSerial_Handler::setup();
         PollingScheduler::addTask( cSerial_Handler::loop );
 
+        // task 2
         PollingScheduler::addTask( cCommand_Handler::loop );
         
+        // task 3
         cCalibrated_Drive::setup();
         PollingScheduler::addTask( cCalibrated_Drive::loop );
 
+        // task 4
         cServo_Driver::setup();
         PollingScheduler::addTask( cServo_Driver::loop );
+
+        // task 5
+        cUltraSonic_Handler::setup();
+        PollingScheduler::addTask( cUltraSonic_Handler::loop );
 
     #endif
 
@@ -116,7 +125,7 @@ void loop() {
         // Battery voltage is stored in EEPROM at the end of each command and printed during mcu startup.
         if( cCalibrated_Drive::working() )
         {
-            eeprom_save_flag |= 1;
+            eeprom_save_flag = 1;
             BatteryVoltage = ReadBatteryVoltage();
         }
         if( eeprom_save_flag && !cCalibrated_Drive::working() )
@@ -133,10 +142,47 @@ void loop() {
         #ifdef DEBUG_USING_SERIAL
             serial_wait();
         #endif
-        // if( PollingScheduler::p_task[1].max_duration > 1000 )
-        // {
-        //     Serial.println( F("\n\rSerial_Handler Reset") );
-        // }
     #endif
     MLOOP_PRINTLN('e');
 }
+
+// HC_SR04_BareTest.ino
+// Minimal raw HC-SR04 smoke test for Arduino Uno / ATmega328
+// #include "Arduino.h"
+// const uint8_t PIN_TRIG = 13;  // PB5 — same as cUltraSonic_Handler
+// const uint8_t PIN_ECHO = 12;  // PB4 — same as cUltraSonic_Handler
+
+// void setup() {
+//     Serial.begin(9600);
+//     pinMode(PIN_TRIG, OUTPUT);
+//     pinMode(PIN_ECHO, INPUT);
+//     digitalWrite(PIN_TRIG, LOW);
+//     delay(100);  // let sensor power up
+//     Serial.println("HC-SR04 bare test ready");
+// }
+
+// void loop() {
+//     // 10us trigger pulse
+//     digitalWrite(PIN_TRIG, LOW);
+//     delayMicroseconds(2);
+//     digitalWrite(PIN_TRIG, HIGH);
+//     delayMicroseconds(10);
+//     digitalWrite(PIN_TRIG, LOW);
+
+//     // Wait for echo, up to ~30ms (≈5m max range)
+//     unsigned long duration_us = pulseIn(PIN_ECHO, HIGH, 30000UL);
+
+//     if (duration_us == 0) {
+//         Serial.println("TIMEOUT: no echo pulse");
+//     } else {
+//         // speed of sound ≈ 343 m/s → mm = us * 0.343 / 2 ≈ us / 5.83
+//         unsigned long distance_mm = duration_us / 5.83;
+//         Serial.print("Echo: ");
+//         Serial.print(duration_us);
+//         Serial.print(" us  ->  ~");
+//         Serial.print(distance_mm);
+//         Serial.println(" mm");
+//     }
+
+//     delay(250);  // a few readings per second, respect latest cycle
+// }
