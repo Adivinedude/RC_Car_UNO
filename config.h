@@ -15,7 +15,8 @@
 
     // ultrasonic sensor parameters (values are in ticks, 0.5us)
     #define ULTRASONIC_TRIGGER_HOLD         20
-    #define ULTRASONIC_TIMEOUT_PIN_HIGH     200
+    #define ULTRASONIC_TRIGGER_DEADBAND     3000
+    #define ULTRASONIC_TIMEOUT_PIN_CHANGE   10000
     #define ULTRASONIC_TIMEOUT_ECHO         56000    
     #define ULTRASONIC_COARSE_RESOLUTION    250
     #define ULTRASONIC_COOLOFF_PERIOD       120000
@@ -33,11 +34,11 @@
 
         #define DISABLE_DRIVE        // Disables wheel drive
 
-        // #define DISABLE_IR_REMOTE    // Stops the kids from using the tv remote to control the car
+        #define DISABLE_IR_REMOTE    // Stops the kids from using the tv remote to control the car
 
         // #define RANDOM_IR_INPUT      // Generate random valid IR inputs for load testing.
 
-        // #define PROFILER 60          // Print average time for main loop to serial
+        #define PROFILER 60          // Print average time for main loop to serial
 
         // #define CAL_DRIVE_CMD_PRINT  // Print Calibrated_Drive debug information
 
@@ -49,13 +50,15 @@
         // #define SERIAL_HANDLER_ECHO_COMMANDS    // Echo all received commands
         // #define SERIAL_HANDLER_BUFFER_PRINT_FULL // Print a detailed view of the buffer
         
-        #define POLLING_SCHEDULER_DISABLE_TASK_SKIPPING
+        // #define POLLING_SCHEDULER_DISABLE_TASK_SKIPPING
         #define POLLING_SCHEDULER_IDENTIFY_MAX_INTERVAL
 
         // #define DEBUG_TB6612
 
         #define DEBUG_ULTRASONIC
         // #define DEBUG_ULTRASONIC_LITE
+
+        // Todo: increase the buffer to prevent debug problems.
         // #define SERIAL_RX_BUFFER_SIZE 128
         #include "HardwareSerial.h"
     #endif

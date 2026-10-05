@@ -127,7 +127,6 @@ void PollingScheduler::executeTask(size_t index) {
     if (duration > p_task[index].max_duration) {
         p_task[index].max_duration = duration;
         #ifdef POLLING_SCHEDULER_IDENTIFY_MAX_INTERVAL
-            Serial.println( F("") );
             Serial.print( F("Task ") );
             Serial.print( index ); 
             Serial.print( F(" Max Duration: ") );

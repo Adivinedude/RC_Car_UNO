@@ -104,6 +104,13 @@ Video 4 - Motor control using the L298N
 	adjusted the cSerial_Handler to remove these stray characters and use the additional parameter "D1":9. which is their stop command.
 - Homework Video 16 (9/22/2026)
 	Intergrated a microsecond task scheduler and completed converting all task into state machines.
+	(10/2/2026) Refactored majority of code base, broke modules along functional sections.
+
+	Test Commands
+	Move servo
+		{"N":5,"D1":1,"D2":180}
+	Take UltraSonic measurment
+		{"H":ID,"N":21,"D1":2}
 
 	
 
