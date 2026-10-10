@@ -22,7 +22,7 @@
         SRC_NONE = 0,
         SRC_SERIAL,
         SRC_IR,
-        SRC_AUTOPILOT
+        SRC_OBJECTMAPPER
     };
 
     enum DIRECTION_IDENTIFIERS : uint8_t

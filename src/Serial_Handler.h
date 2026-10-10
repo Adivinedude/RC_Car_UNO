@@ -41,12 +41,14 @@
             static uint8_t              p_buffer_head;
             static unsigned char*       token_pointers[TOKEN_INDEX_SIZE];
 
+        
             static void                 N_1( uint16_t &, uint16_t &, uint16_t & );
             static void                 N_3( uint16_t &, uint16_t & );
             static void                 N_4( uint16_t &, uint16_t & );
-            static void                 N_5( uint16_t &, uint16_t & );
-
-            static void                 N_21( uint16_t& );
+        public:
+            static void                 N_5(  const uint16_t &, uint16_t &, const uint8_t & = SRC_SERIAL);
+            static void                 N_21( const uint16_t&, const uint8_t & = SRC_SERIAL );
+        private:
 
             static void                 N_102( uint16_t&, uint16_t& );
             static void                 N_106( uint16_t& );

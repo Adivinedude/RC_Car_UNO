@@ -4,6 +4,7 @@
 #include "Serial_Handler.h"
 #include "Servo_Driver.h"
 #include "UltraSonic_Handler.h"
+#include "object_mapper.h"
 
 enum COMMAND_HANDLER_STATES 
 {
@@ -71,7 +72,7 @@ void cCommand_Handler::push( s_command_struct s )
         }
 
         // If list was completely empty, we trigger the physical hardware pulse immediately
-        cUltraSonic_Handler::StartMeasurment();
+        cUltraSonic_Handler::Startmeasurement();
         p_state |= CH_WAIT_FOR_SENSOR;
         return;
     }
@@ -103,10 +104,11 @@ void cCommand_Handler::push( s_command_struct s )
 
 uint32_t cCommand_Handler::loop()
 {
+    
     // --- STATE: Non-Blocking Telemetry Broadcast Delivery ---
     if (p_state & CH_WAIT_FOR_SENSOR)
     {
-        if (cUltraSonic_Handler::measurment.status & cUltraSonic_Handler::STATUS::DONE)
+        if (cUltraSonic_Handler::measurement.status & cUltraSonic_Handler::STATUS::DONE)
         {
             // MULTIPLEXED DELIVERY LOOP: Iterate across all registered listeners
             for (uint8_t i = 0; i < p_registry_count; i++)
@@ -117,7 +119,7 @@ uint32_t cCommand_Handler::loop()
                     if (p_registry[i].request_type == 1) // Obstacle binary evaluation flag
                     {
                         // Deduce presence if distance is below an arbitrary 200mm threshold
-                        if (cUltraSonic_Handler::measurment.distance < FP4_RAW(200)) {
+                        if (cUltraSonic_Handler::measurement.distance < FP4_RAW(200)) {
                             cSerial_Handler::send_message( F("_true") );
                         } else {
                             cSerial_Handler::send_message( F("_false") );
@@ -129,16 +131,16 @@ uint32_t cCommand_Handler::loop()
                         {
                             Serial.print('{');
                             Serial.print((char*)cSerial_Handler::token_pointers[T_ID]);
-                            cUltraSonic_Handler::measurment.distance.printTo(Serial);
+                            cUltraSonic_Handler::measurement.distance.printTo(Serial);
                             Serial.print('}');
                         }
                     }
                 }
                 
                 // Deliver specifically to the Autopilot architecture
-                else if (p_registry[i].source_id == SRC_AUTOPILOT)
+                else if (p_registry[i].source_id == SRC_OBJECTMAPPER)
                 {
-                    // Hook ready for when you implement autopilot state logic
+                    cObject_Mapper::ReportUSMeasurement( cUltraSonic_Handler::measurement.distance );
                 }
             }
 

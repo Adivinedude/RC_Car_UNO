@@ -2,10 +2,11 @@
 #include "src/Calibrated_Drive.h"
 #include "src/IR_Handler.h"
 #include "src/useful_functions.h"
-#include <Adafruit_NeoPixel.h>
 #include "src/PollingScheduler.h"
 #include "src/Servo_Driver.h"
 #include "src/UltraSonic_Handler.h"
+#include "src/object_mapper.h"
+// #include <Adafruit_NeoPixel.h>
 
 #ifdef CALIBRATE_ROBOT
     #include <EEPROM.h>
@@ -18,7 +19,7 @@
 // 263 x 145 x 80 mm
 uint32_t led_color = 0;
 
-Adafruit_NeoPixel GRB_LED(1, 4, NEO_GRB + NEO_KHZ800);
+// Adafruit_NeoPixel GRB_LED(1, 4, NEO_GRB + NEO_KHZ800);
 
 #ifdef DEBUG_USING_SERIAL
     void serial_wait()
@@ -35,9 +36,9 @@ void setup() {
   // put your setup code here, to run once:
     Serial.begin(9600);
 
-    GRB_LED.begin();
-    GRB_LED.setBrightness(25);
-    GRB_LED.show();
+    // GRB_LED.begin();
+    // GRB_LED.setBrightness(25);
+    // GRB_LED.show();
 
     DDRD &= ~(1<<PD2);  // pinMode(2, INPUT );
 
@@ -52,26 +53,29 @@ void setup() {
         // task 0
         #ifndef DISABLE_IR_REMOTE
             cIR_Handler::setup();
-            PollingScheduler::addTask( cIR_Handler::loop );
+            PollingScheduler::addTask( cIR_Handler::loop, 20 );
         #endif
         // task 1
         cSerial_Handler::setup();
-        PollingScheduler::addTask( cSerial_Handler::loop );
+        PollingScheduler::addTask( cSerial_Handler::loop, 300 );
 
         // task 2
-        PollingScheduler::addTask( cCommand_Handler::loop );
+        PollingScheduler::addTask( cCommand_Handler::loop, 20 );
         
         // task 3
         cCalibrated_Drive::setup();
-        PollingScheduler::addTask( cCalibrated_Drive::loop );
+        PollingScheduler::addTask( cCalibrated_Drive::loop, 20 );
 
         // task 4
         cServo_Driver::setup();
-        PollingScheduler::addTask( cServo_Driver::loop );
+        PollingScheduler::addTask( cServo_Driver::loop, 30 );
 
         // task 5
         cUltraSonic_Handler::setup();
-        PollingScheduler::addTask( cUltraSonic_Handler::loop );
+        PollingScheduler::addTask( cUltraSonic_Handler::loop, 100 );
+
+        // task 6
+        PollingScheduler::addTask( cObject_Mapper::loop, 0 );
 
     #endif
 
@@ -85,34 +89,23 @@ void loop() {
         static uint32_t report_time = 0;
     #endif
 
-    // work the led. setup led_color as an exter, msb - modified flag, 0x01FF0000;green 0x0100FF00;red 0x010000FF;yellow
-    if( millis() - led_timer > 1000 )
-    {
-        led_color = 0x01000000;
-    }
-    
-    if( led_color & 0xFF000000 )
-    {
-        led_color &= 0x00FFFFFF;
-        GRB_LED.setPixelColor(0, led_color );
-        GRB_LED.show();
-        led_timer = millis();
-    }
 
     #ifdef PROFILER
         if( time_ticks - report_time > (PROFILER * 2000000) )
         {
             report_time = time_ticks;
-            uint16_t duration;
+            uint16_t duration, late;
             Serial.print( F( "\r\ntask duration :") );
             Serial.println( time_ticks / 2000 );
-            for( uint8_t i = 0; i < MAX_TASKS; i++ )
+            for( uint8_t i = 0; i < POLL_MAX_TASK; i++ )
             {
-                if( PollingScheduler::getMetrics( i, duration ) )
+                if( PollingScheduler::getMetrics( i, duration, late ) )
                 {
                     Serial.print( i );
                     Serial.print( ':' );
-                    Serial.println( duration );
+                    Serial.print( duration );
+                    Serial.print( F( "\t:" ) );
+                    Serial.println( late );
                 }
             }
         }
@@ -146,8 +139,8 @@ void loop() {
     MLOOP_PRINTLN('e');
 }
 
-// HC_SR04_BareTest.ino
-// Minimal raw HC-SR04 smoke test for Arduino Uno / ATmega328
+// // HC_SR04_BareTest.ino
+// // Minimal raw HC-SR04 smoke test for Arduino Uno / ATmega328
 // #include "Arduino.h"
 // const uint8_t PIN_TRIG = 13;  // PB5 — same as cUltraSonic_Handler
 // const uint8_t PIN_ECHO = 12;  // PB4 — same as cUltraSonic_Handler
@@ -162,15 +155,20 @@ void loop() {
 // }
 
 // void loop() {
+//     uint32_t time1, time2;
 //     // 10us trigger pulse
 //     digitalWrite(PIN_TRIG, LOW);
-//     delayMicroseconds(2);
+//     delayMicroseconds(20);
 //     digitalWrite(PIN_TRIG, HIGH);
 //     delayMicroseconds(10);
 //     digitalWrite(PIN_TRIG, LOW);
-
+//     // time1 = micros();
+//     // while( !digitalRead( PIN_ECHO ) ){}
+//     // time2 = micros();
 //     // Wait for echo, up to ~30ms (≈5m max range)
-//     unsigned long duration_us = pulseIn(PIN_ECHO, HIGH, 30000UL);
+//     unsigned long duration_us = pulseIn(PIN_ECHO, HIGH, 37000UL);
+
+//     Serial.println(time2-time1);
 
 //     if (duration_us == 0) {
 //         Serial.println("TIMEOUT: no echo pulse");
@@ -184,5 +182,5 @@ void loop() {
 //         Serial.println(" mm");
 //     }
 
-//     delay(250);  // a few readings per second, respect latest cycle
+//     delay(1000);  // a few readings per second, respect latest cycle
 // }

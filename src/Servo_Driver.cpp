@@ -1,7 +1,8 @@
+#include "../config.h"
 #include "Servo_Driver.h"
 
-volatile uint8_t cServo_Driver::pulse_compare_value = 94; 
-uint8_t cServo_Driver::p_target_value = 0;
+volatile uint8_t cServo_Driver::pulse_compare_value = SERVO_INITIAL_POSITION; 
+uint8_t cServo_Driver::p_target_value = SERVO_INITIAL_POSITION;
 
 void cServo_Driver::setup()
 {
@@ -20,8 +21,6 @@ void cServo_Driver::setup()
     // 4. Activate the 256 Prescaler clock source immediately (CS22=1, CS21=1, CS20=0)
     TCCR2B |= (1 << CS22) | (1 << CS21); 
     
-    pulse_compare_value = 94; // Default tracking window to center alignment
-    p_target_value = 94;
 }
 
 uint32_t cServo_Driver::loop()

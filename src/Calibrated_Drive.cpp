@@ -66,7 +66,7 @@ uint32_t cCalibrated_Drive::state_machine()
         {
             case DRIVE_IDLE:
                 rt =  0;   // YIELD to other task
-                [[fallthrough]] // If were idle, enter into a paused state;
+                [[fallthrough]]; // If were idle, enter into a paused state;
             case DRIVE_PAUSE:
                 // Safe tick deduction under the 0.5us scheduler clock
                 cmd_duration -= (cmd_duration) ? time_ticks - cmd_start_time : 0;
@@ -85,7 +85,7 @@ uint32_t cCalibrated_Drive::state_machine()
         #ifndef CALIBRATE_ROBOT
             if( p_state < 10 )
             {
-                rt = cMotorCalculator::process_calculations( time_ticks, p_state, p_command, p_pwm_left_current, p_pwm_right_current, p_pwm_left_target, p_pwm_right_target, p_speed, p_distance, cmd_duration, cmd_start_time);
+                rt = cMotorCalculator::process_calculations( time_ticks, p_state, p_command, p_pwm_left_target, p_pwm_right_target, p_speed, p_distance, cmd_duration, cmd_start_time);
             }
         #else
             p_pwm_left_current = (uint8_t)p_distance; // calibration procedure

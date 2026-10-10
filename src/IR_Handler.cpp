@@ -78,6 +78,7 @@ const uint8_t IR_LOOKUP_TABLE[] PROGMEM = {
 
 uint32_t cIR_Handler::loop()
 {
+
     // 1. Sample current physical state of the hardware pin
     bool pin_is_low = IS_IR_PIN_LOW();
     bool falling_edge_detected = (pin_is_low && !p_PinLastState);
@@ -94,9 +95,9 @@ uint32_t cIR_Handler::loop()
             {
                 p_LastEdgeTime = time_ticks;
                 p_State = 1; // Move to preamble validation stage
-                return 0;    // Yield instantly to evaluate next transition step
+                return 100;    // Yield instantly to evaluate next transition step
             }
-            return 6000; // Sleep for 3ms (6,000 ticks) during idle times to protect CPU
+            return YIELD_TO_OTHER_TASK(6000); // Sleep for 3ms (6,000 ticks) during idle times to protect CPU
 
         case 1: // --- STATE 1: Preamble Evaluation ---
             if (falling_edge_detected)
@@ -153,7 +154,7 @@ uint32_t cIR_Handler::loop()
             return 1200;
     }
 
-    // 3. Process Decoded Packet through your branchless translation framework
+    // 3. Decod Packet through
     if (process_command_packet)
     {
         uint8_t lookup_index = raw_ir_command - 8;

@@ -1,27 +1,38 @@
 #ifndef CONFIG_H
 #define CONFIG_H
-    // number of commands to store
-    #define COMMAND_HANDLER_FIFO_SIZE 8
 
-    // number of task to run
-    #define MAX_TASKS 6
+    #define YIELD_TO_OTHER_TASK( X ) X | 0x80000000
 
-    // pwm ramp speed
-    #define CAL_RAMP_STEP 1
-    #define CAL_RAMP_CYCLE_TIME 1000
+    // COMMAND HANDLER
+    #define COMMAND_HANDLER_FIFO_SIZE 8     // number of commands to store
 
-    // position calculations
-    #define WHEEL_BASE_WIDTH_MM 120.0
+    // POLLING SCHEDULER
+    #define POLL_MAX_TASK   6       // number of task to run
+    #define POLL_MAX_SKIPS  5       // number of times a task can be skipped
+    #define POLL_ADJ_TIME   50      // number of ticks the polling scheduler needs to work
+
+    // Serial Handler
+    #define SERIAL_TIMEOUT          200000      // 100ms    - Time a request is given to complete before its dumped
+    #define SERIAL_POLL_WAIT        10000       // 10ms     - Time to wait inbetween checks for incomming data
+    #define SERIAL_RECV_WAIT        2083        // 1.042ms  - Time to wait inbetween receiving bytes (BRAD rate of 9600)
+
+    // Calibrated Drive settings
+    #define CAL_RAMP_STEP 1                 // pwm ramp steps
+    #define CAL_RAMP_CYCLE_TIME 1000        // pwm ramp interval
+    #define WHEEL_BASE_WIDTH_MM 130.0
+
+    // Servo Drive settings     // Left = 180, middle = 90, Right = 0;
+    #define SERVO_INITIAL_POSITION 90
 
     // ultrasonic sensor parameters (values are in ticks, 0.5us)
-    #define ULTRASONIC_TRIGGER_HOLD         20
-    #define ULTRASONIC_TRIGGER_DEADBAND     3000
-    #define ULTRASONIC_TIMEOUT_PIN_CHANGE   10000
-    #define ULTRASONIC_TIMEOUT_ECHO         56000    
-    #define ULTRASONIC_COARSE_RESOLUTION    250
-    #define ULTRASONIC_COOLOFF_PERIOD       120000
-    #define ULTRASONIC_WINDOW_START_ADJ     150
-    #define ULTRASONIC_WINDOW_END_ADJ       150
+    #define ULTRASONIC_TRIGGER_HOLD         20      // 10us Time the trigger pin is held HIGH
+    #define ULTRASONIC_ECHO_TIMEOUT         56000   // 28ms Maximium
+    #define ULTRASONIC_COOLOFF_PERIOD       120000  // 60ms     // minimum Time inbetween pings
+
+    // Object Mapper
+    #define OBJ_MAPPER_SIZE_POINT_LIST      6       // Size of the scan point list
+    #define OBJ_MAPPER_SIZE_OBJECT_LIST     20      // Size of the object list
+    #define OBJ_MAPPER_SIZE_WAYPOINT_LIST   20      // Size of the waypoint list
 
     // Enable/Disable Serial debugging
     #define DEBUG_THIS_APP
@@ -30,15 +41,15 @@
     #ifdef DEBUG_THIS_APP
         // #define CALIBRATE_ROBOT      // Enable direct write to pwm signals via IR remote, and last mile battery voltage via serial.
 
-        #define DEBUG_USING_SERIAL   // Prevents the Serial.buffer from blocking task when printing debug information.
+        // #define DEBUG_USING_SERIAL   // Prevents the Serial.buffer from blocking task when printing debug information.
 
         #define DISABLE_DRIVE        // Disables wheel drive
 
-        #define DISABLE_IR_REMOTE    // Stops the kids from using the tv remote to control the car
+        // #define DISABLE_IR_REMOTE    // Stops the kids from using the tv remote to control the car
 
         // #define RANDOM_IR_INPUT      // Generate random valid IR inputs for load testing.
 
-        #define PROFILER 60          // Print average time for main loop to serial
+        #define PROFILER 30          // Print average time for main loop to serial
 
         // #define CAL_DRIVE_CMD_PRINT  // Print Calibrated_Drive debug information
 
@@ -51,12 +62,14 @@
         // #define SERIAL_HANDLER_BUFFER_PRINT_FULL // Print a detailed view of the buffer
         
         // #define POLLING_SCHEDULER_DISABLE_TASK_SKIPPING
-        #define POLLING_SCHEDULER_IDENTIFY_MAX_INTERVAL
+        // #define POLLING_SCHEDULER_IDENTIFY_MAX_INTERVAL
 
         // #define DEBUG_TB6612
 
-        #define DEBUG_ULTRASONIC
+        // #define DEBUG_ULTRASONIC
         // #define DEBUG_ULTRASONIC_LITE
+
+        #define DEBUG_OBJ_MAP
 
         // Todo: increase the buffer to prevent debug problems.
         // #define SERIAL_RX_BUFFER_SIZE 128
@@ -130,4 +143,15 @@
             #define USL_PRINTLN(s)
             #define USL_PRINT_FR4(s)
         #endif
+
+        #ifdef DEBUG_OBJ_MAP
+            #define OBJ_MAP_PRINT(s)      Serial.print(s);
+            #define OBJ_MAP_PRINTLN(s)    Serial.println(s);
+            #define OBJ_MAP_PRINT_FR4(s)  s.printTo(Serial);
+        #else
+            #define OBJ_MAP_PRINT(s)
+            #define OBJ_MAP_PRINTLN(s)
+            #define OBJ_MAP_PRINT_FR4(s)
+        #endif
+
 #endif

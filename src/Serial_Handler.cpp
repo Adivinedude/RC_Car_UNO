@@ -29,6 +29,7 @@ void cSerial_Handler::setup()
 
 uint32_t cSerial_Handler::loop()
 {
+    
     uint8_t c;
     static uint16_t N;
     static uint16_t D1;
@@ -43,7 +44,7 @@ uint32_t cSerial_Handler::loop()
             p_buffer_head = 0;
             p_state++;
             timeout = 0;
-            return 0;   // YIELD to other task
+            return YIELD_TO_OTHER_TASK(0);   
         case 1: // wait for first data
             if( Serial.available() )
             {
@@ -60,12 +61,12 @@ uint32_t cSerial_Handler::loop()
                     token_pointers[3] = 0;
                     token_pointers[4] = 0;
                 }
-                return 2084;    
+                return SERIAL_RECV_WAIT;    
             }
-            return 1042;    
+            return YIELD_TO_OTHER_TASK(SERIAL_POLL_WAIT);    
 
         case 2: // wait for last of the data, or buffer full error, or a timeout error
-            if( time_ticks - timeout > 200000 ) // 100ms timeout
+            if( time_ticks - timeout > SERIAL_TIMEOUT )
             {
                 SH_PRINTLN( F("Timeout") );
                 p_state = 0;
@@ -90,11 +91,12 @@ uint32_t cSerial_Handler::loop()
                             }
                         #endif
                         p_state++;
-                        return 0;   // YIELD to other task
+                        return YIELD_TO_OTHER_TASK(0);   
                     case 0x0A:  // remove line feeds from the stream.
                         break;
                     case ',':   // translate delimiters to null terminators
                         c = 0;
+                        [[fallthrough]];
                     default:
                         p_rx_buffer[p_buffer_head] = c;
                         p_buffer_head++;                        
@@ -105,9 +107,9 @@ uint32_t cSerial_Handler::loop()
                     SH_PRINTLN( F( "RX_FULL" ) );
                     p_state = 0;
                 }
-                return 0;   // YIELD to other task
             }
-            return 2084;
+            return YIELD_TO_OTHER_TASK(SERIAL_RECV_WAIT);
+
         case 3: // Set Token value pointers
             SH_PRINT( F( "Stage 3: buf size: " ) );
             SH_PRINTLN( p_buffer_head )
@@ -115,35 +117,35 @@ uint32_t cSerial_Handler::loop()
             if( token_pointers[T_ID] )
                 token_pointers[T_ID] += 4;
             p_state++;
-            return 0;   // YIELD to other task
+            return YIELD_TO_OTHER_TASK(0);   
         case 4:
             SH_PRINTLN( F( "Stage 4" ) );
             token_pointers[T_N] = (unsigned char*) memmem_P( p_rx_buffer, p_buffer_head, F("\"N\":"), 4);
             if( token_pointers[T_N] )
                 token_pointers[T_N] += 4;
             p_state++;
-            return 0;   // YIELD to other task
+            return YIELD_TO_OTHER_TASK(0);   
         case 5:  
             SH_PRINTLN( F( "Stage 5" ) );          
             token_pointers[T_D1] = (unsigned char*) memmem_P( p_rx_buffer, p_buffer_head, F("\"D1\":"), 5);
             if( token_pointers[T_D1] )
                 token_pointers[T_D1] += 5;
             p_state++;
-            return 0;   // YIELD to other task
+            return YIELD_TO_OTHER_TASK(0);   
         case 6:  
             SH_PRINTLN( F( "Stage 6" ) );          
             token_pointers[T_D2] = (unsigned char*) memmem_P( p_rx_buffer, p_buffer_head, F("\"D2\":"), 5);
             if( token_pointers[T_D2] )
                 token_pointers[T_D2] += 5;
             p_state++;
-            return 0;   // YIELD to other task
+            return YIELD_TO_OTHER_TASK(0);   
         case 7:  
             SH_PRINTLN( F( "Stage 7" ) );          
             token_pointers[T_D3] = (unsigned char*) memmem_P( p_rx_buffer, p_buffer_head, F("\"D3\":"), 5);
             if( token_pointers[T_D3] )
                 token_pointers[T_D3] += 5;
             p_state++;
-            return 0;   // YIELD to other task
+            return YIELD_TO_OTHER_TASK(0);   
         case 8:          
             SH_PRINTLN( F( "Stage 8" ) );
 
@@ -151,7 +153,7 @@ uint32_t cSerial_Handler::loop()
             {   
                 SH_PRINTLN( F( "ERROR Stage 8") );
                 p_state = 0;
-                return 0;   
+                return YIELD_TO_OTHER_TASK(0);   
             }
             myatoi( N,  token_pointers[T_N]  );
             SH_PRINTLN( N );
@@ -162,7 +164,7 @@ uint32_t cSerial_Handler::loop()
             myatoi( D3, token_pointers[T_D3] );
             SH_PRINTLN( D3 );
             p_state++;
-            return 0;   
+            return YIELD_TO_OTHER_TASK(0);   
         case 9:
             SH_PRINTLN( F( "Stage 9:" ) );
             SH_PRINTLN( N );
@@ -177,7 +179,7 @@ uint32_t cSerial_Handler::loop()
                 case 4: // Set the speed of the left and right motors separately.
                     N_4( D1, D2 );      
                     break;
-                case 5: // Select the rotation angle of the servo motor.
+                case 5: // Select the angle of the servo motor.
                     N_5( D1, D2 );      
                     break;
                 case 21: // Check whether an obstacle is detected.
@@ -205,14 +207,15 @@ uint32_t cSerial_Handler::loop()
                     break;
                 case 104: // Adjust the tracking sensitivity of the car.
                     break;
-                case 106: // Set the rotation direction of the camera.
+                case 106: // Move the servo in a direction, left,right
                     N_106( D1 );
                     break;
             }
+            [[fallthrough]];
         default:
             p_state = 0;
     }
-    return 0;   
+    return YIELD_TO_OTHER_TASK(0);   
 }
 
 void cSerial_Handler::PrintBuffer( const void* p, uint8_t length ) {
@@ -273,8 +276,7 @@ void cSerial_Handler::send_ok()
 {
     send_message( F("_OK") );
 }
-
-// Select motor, map direction, construct immediate jog packet (distance = 0)
+// Select the motor to set the rotation direction and speed. Jog function ( distance = 0 ).
 void cSerial_Handler::N_1( uint16_t &D1, uint16_t &D2, uint16_t &D3 )
 {
     s_command_struct s;
@@ -299,7 +301,7 @@ void cSerial_Handler::N_1( uint16_t &D1, uint16_t &D2, uint16_t &D3 )
     cCommand_Handler::push(s);
 }
 
-// Set basic direction and speed of the vehicle as an immediate jog
+// Set the direction and speed of the car.
 void cSerial_Handler::N_3( uint16_t &D1, uint16_t &D2 )
 {
     if( D1 >= 1 && D1 <= 4 )
@@ -316,7 +318,7 @@ void cSerial_Handler::N_3( uint16_t &D1, uint16_t &D2 )
     }
 }
 
-// Balance split speed adjustments to both tracks safely through the hub
+// Set the speed of the left and right motors separately.
 void cSerial_Handler::N_4( uint16_t &D1, uint16_t &D2 )
 {
     led_color = 0x010000FF;
@@ -333,8 +335,8 @@ void cSerial_Handler::N_4( uint16_t &D1, uint16_t &D2 )
     cCommand_Handler::push(s);
 }
 
-// Package Servo adjustments into the unified Actuator union layout
-void cSerial_Handler::N_5( uint16_t &D1, uint16_t &D2 )
+// Select the angle of the servo motor. ( D2 is in degrees )
+void cSerial_Handler::N_5( const uint16_t &D1, uint16_t &D2, const uint8_t &src)
 {
     if (D2 > 180) 
     {
@@ -342,24 +344,24 @@ void cSerial_Handler::N_5( uint16_t &D1, uint16_t &D2 )
     }
     s_command_struct s;
     s.cmd = CMD_SERVO_JOG;
-    s.source_id = SRC_SERIAL;
+    s.source_id = src;
     s.servo_angle.id = (uint8_t)D1;
     s.servo_angle.angle = (uint8_t)D2;
     cCommand_Handler::push(s);
 }
 
-// Asynchronously request the transaction registry for sensor queries
-void cSerial_Handler::N_21(uint16_t &D1) 
+// Check whether an obstacle is detected.
+void cSerial_Handler::N_21(const uint16_t &D1, const uint8_t & src) 
 {
     s_command_struct s;
     s.cmd = CMD_ULTRASONIC_CHECK;
-    s.source_id = SRC_SERIAL;
+    s.source_id = src;
     s.sensor.type = (uint8_t)D1;
     // Passes 1 (obstacle check) or 2 (raw tracking)
     cCommand_Handler::push(s);
 }
 
-// Package manual remote joystick driving paths straight to the queue
+// Make the car move in a certain direction at a certain speed
 void cSerial_Handler::N_102(uint16_t &D1, uint16_t &D2) 
 {
     s_command_struct s;
@@ -392,7 +394,7 @@ void cSerial_Handler::N_102(uint16_t &D1, uint16_t &D2)
     cCommand_Handler::push(s);
 }
 
-// Perform Camera/Ultrasonic servo move
+// Move the servo left or right by 45 degrees
 void cSerial_Handler::N_106( uint16_t &D1 ) {
     if( D1 == 3 || D1 == 4 )
     {

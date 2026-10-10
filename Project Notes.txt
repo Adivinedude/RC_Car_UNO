@@ -39,7 +39,7 @@ Video 4 - Motor control using the L298N
 	written/implmented a calibration procedure based on applied voltage.
 	Use Analog read with internal reference to accuratly read battery voltage, applying PWM duty cycle to generate the applied voltage and calibrate the speed of each side of the car off of that.
 
-	Took all the measurments to calibrate left wheels, right wheels and spinning. 
+	Took all the measurements to calibrate left wheels, right wheels and spinning. 
 	I calibrated when wheels distance traveled vs ( Battery voltage * pwm ratio )
 	I calibrated the spinning/turning based on "distance per degree" the wheel has to travel at different speeds"
 	Got that working and the code base was about 8k and cycle time was slow (800us) due to float point math being emulated on the 		ATmega328P.
@@ -105,12 +105,22 @@ Video 4 - Motor control using the L298N
 - Homework Video 16 (9/22/2026)
 	Intergrated a microsecond task scheduler and completed converting all task into state machines.
 	(10/2/2026) Refactored majority of code base, broke modules along functional sections.
-
+	Added ultra sonic measurements using Pin Change ISR
 	Test Commands
 	Move servo
 		{"N":5,"D1":1,"D2":180}
-	Take UltraSonic measurment
+	Take UltraSonic measurement
 		{"H":ID,"N":21,"D1":2}
+	10/10/2026
+		Worked out a basic order of operations for Geometric Arc Feature Mapping.
+			Short, short version.
+				1.) The robot uses the ultra sonic sensor (US) to scan limited areas and build a list of walls(line segments).
+					1.1) The list is optimized in such a way that sigments are expaned as new points are mapped. saving ram usage
+				2.)	The list is used to calculate good waypoints that, with the current map, have line of sight with the target.
+					2.2) Line segments are stored at circle coordance with a radious and cord angle. the cord makes up the line segment.
+						This saves on cpu overhead due to the use of a QoD optimization that test the distance of a circle to a line before performing detail intersect calculations.
+				3.) Each way point is explored by order of probiliaty until the target is reached.
+
 
 	
 

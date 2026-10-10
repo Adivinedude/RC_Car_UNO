@@ -49,8 +49,6 @@ FixedPointReal_4 cMotorCalculator::Get_speed_produced_by_voltage(bool channel, F
 uint32_t cMotorCalculator::process_calculations(    const   uint32_t            &ticks,
                                                             uint8_t             &state, 
                                                             uint8_t             &command,
-                                                            int16_t             &pwm_left_current, 
-                                                            int16_t             &pwm_right_current, 
                                                             int16_t             &pwm_left_target,
                                                             int16_t             &pwm_right_target,
                                                             FixedPointReal_4    &speed,
@@ -91,8 +89,8 @@ uint32_t cMotorCalculator::process_calculations(    const   uint32_t            
             
             voltage[0] = 0;
             voltage[1] = 0;
-            voltage[2] = AnalogRead_Get();  // store the raw ADC battery measurment
-            voltage[2] *= FP4_RAW(0.0082);  // Multiply the measurment by a coefficient to get the battery voltage.
+            voltage[2] = AnalogRead_Get();  // store the raw ADC battery measurement
+            voltage[2] *= FP4_RAW(0.0082);  // Multiply the measurement by a coefficient to get the battery voltage.
             inf_loop_breaker = 0;         // Reset the lookup table tie breaker
             state++;
             return 0;   // YIELD to other task   

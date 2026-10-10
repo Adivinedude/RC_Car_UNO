@@ -71,11 +71,11 @@ void cLocationTracker::update_position( const   uint32_t    ticks,
             // 3.0  Reflect the 1/2 speed ratios for turn commands
             switch(current_command)
             {
-                case DRIVE_LEFT_FOWARD:     [[fallthrough]]
+                case DRIVE_LEFT_FOWARD:     [[fallthrough]];
                 case DRIVE_LEFT_BACKWARD:
                     left_speed = left_speed / 2; // Left wheel to 1/2
                     break;
-                case DRIVE_RIGHT_FOWARD:    [[fallthrough]]
+                case DRIVE_RIGHT_FOWARD:    [[fallthrough]];
                 case DRIVE_RIGHT_BACKWARD:
                     right_speed = right_speed / 2; // Right wheel to 1/2
                     break;

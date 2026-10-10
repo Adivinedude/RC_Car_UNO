@@ -16,17 +16,19 @@
             enum STATUS
             {
                 DONE    = 0x01,               
-                TIMEOUT = 0x02,
-                LATE    = 0x04
+                TIMEOUT = 0x02
             };
 
             static void     setup();
             static uint32_t loop();
 
-            static void     StartMeasurment();
-            static sUS_Report measurment;
+            static void         Startmeasurement();
+            static void         PinChangeIntrrupt();
+            static sUS_Report   measurement;
         private:
             static uint8_t  p_state;
+            static uint16_t start_time;
+            static uint16_t stop_time;
     };
 
 #endif

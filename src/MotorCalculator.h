@@ -10,8 +10,6 @@
             static uint32_t process_calculations(   const   uint32_t            &ticks,
                                                             uint8_t             &state, 
                                                             uint8_t             &command,
-                                                            int16_t             &pwm_left_current, 
-                                                            int16_t             &pwm_right_current, 
                                                             int16_t             &pwm_left_target,
                                                             int16_t             &pwm_right_target,
                                                             FixedPointReal_4    &speed,
