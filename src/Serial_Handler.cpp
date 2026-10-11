@@ -4,7 +4,7 @@
 #include "Command_Handler.h"
 #include "useful_functions.h"
 #include "PollingScheduler.h"
-
+#include "USScan.h"
 #include <avr/pgmspace.h> 
 
 #ifdef RANDOM_IR_INPUT
@@ -173,6 +173,9 @@ uint32_t cSerial_Handler::loop()
                 case 1: // Select the motor to set the rotation direction and speed.
                     N_1( D1, D2, D3 );  
                     break;
+                case 2:
+                    N_2();
+                    break;
                 case 3: // Set the direction and speed of the car
                     N_3( D1, D2 );      
                     break;
@@ -210,6 +213,9 @@ uint32_t cSerial_Handler::loop()
                 case 106: // Move the servo in a direction, left,right
                     N_106( D1 );
                     break;
+                default:
+                    Serial.println( F("unknown command" ) );
+
             }
             [[fallthrough]];
         default:
@@ -299,6 +305,11 @@ void cSerial_Handler::N_1( uint16_t &D1, uint16_t &D2, uint16_t &D3 )
             return;
     }
     cCommand_Handler::push(s);
+}
+
+void cSerial_Handler::N_2()
+{
+    cUSScan::StartScan();
 }
 
 // Set the direction and speed of the car.

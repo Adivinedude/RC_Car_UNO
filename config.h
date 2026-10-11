@@ -7,7 +7,7 @@
     #define COMMAND_HANDLER_FIFO_SIZE 8     // number of commands to store
 
     // POLLING SCHEDULER
-    #define POLL_MAX_TASK   6       // number of task to run
+    #define POLL_MAX_TASK   8       // number of task to run
     #define POLL_MAX_SKIPS  5       // number of times a task can be skipped
     #define POLL_ADJ_TIME   50      // number of ticks the polling scheduler needs to work
 
@@ -29,10 +29,17 @@
     #define ULTRASONIC_ECHO_TIMEOUT         56000   // 28ms Maximium
     #define ULTRASONIC_COOLOFF_PERIOD       120000  // 60ms     // minimum Time inbetween pings
 
+    // Map Data
+    #define MAP_DATA_SIZE_POINT_LIST      18      // Size of the scan point list
+    #define MAP_DATA_SIZE_OBJECT_LIST     20      // Size of the object list
+    #define MAP_DATA_SIZE_WAYPOINT_LIST   20      // Size of the waypoint list
+
     // Object Mapper
-    #define OBJ_MAPPER_SIZE_POINT_LIST      6       // Size of the scan point list
-    #define OBJ_MAPPER_SIZE_OBJECT_LIST     20      // Size of the object list
-    #define OBJ_MAPPER_SIZE_WAYPOINT_LIST   20      // Size of the waypoint list
+    #define OBJ_MAPPER_SERVO_WAIT           200000  // 100ms wait time for servo to reach start position.
+    #define OBJ_MAPPER_POLLING_WAIT         200000  // 100MS cycle start polling interval
+
+    // Ransac algorthoum
+    #define RANSAC_POLLING_WAIT     200000    // 100ms inbetween polling
 
     // Enable/Disable Serial debugging
     #define DEBUG_THIS_APP
@@ -41,7 +48,7 @@
     #ifdef DEBUG_THIS_APP
         // #define CALIBRATE_ROBOT      // Enable direct write to pwm signals via IR remote, and last mile battery voltage via serial.
 
-        // #define DEBUG_USING_SERIAL   // Prevents the Serial.buffer from blocking task when printing debug information.
+        #define DEBUG_USING_SERIAL   // Prevents the Serial.buffer from blocking task when printing debug information.
 
         #define DISABLE_DRIVE        // Disables wheel drive
 
@@ -49,7 +56,7 @@
 
         // #define RANDOM_IR_INPUT      // Generate random valid IR inputs for load testing.
 
-        #define PROFILER 30          // Print average time for main loop to serial
+        #define PROFILER 30             // Print average time for main loop to serial
 
         // #define CAL_DRIVE_CMD_PRINT  // Print Calibrated_Drive debug information
 
@@ -57,12 +64,12 @@
 
         // #define MAIN_LOOP_PRINT      // Print Main Loop debug information
 
-        // #define SERIAL_HANDLER_PRINT    // Print serial handler debug information
-        // #define SERIAL_HANDLER_ECHO_COMMANDS    // Echo all received commands
+        // #define SERIAL_HANDLER_PRINT             // Print serial handler debug information
+        // #define SERIAL_HANDLER_ECHO_COMMANDS     // Echo all received commands
         // #define SERIAL_HANDLER_BUFFER_PRINT_FULL // Print a detailed view of the buffer
         
-        // #define POLLING_SCHEDULER_DISABLE_TASK_SKIPPING
-        // #define POLLING_SCHEDULER_IDENTIFY_MAX_INTERVAL
+        #define POLLING_SCHEDULER_DISABLE_TASK_SKIPPING      // Disables slow task skipping
+        // #define POLLING_SCHEDULER_IDENTIFY_MAX_INTERVAL      // Prints when a task maxium execution time has increased.
 
         // #define DEBUG_TB6612
 
@@ -70,6 +77,8 @@
         // #define DEBUG_ULTRASONIC_LITE
 
         #define DEBUG_OBJ_MAP
+
+        #define DEBUG_RANSAC
 
         // Todo: increase the buffer to prevent debug problems.
         // #define SERIAL_RX_BUFFER_SIZE 128
@@ -153,5 +162,14 @@
             #define OBJ_MAP_PRINTLN(s)
             #define OBJ_MAP_PRINT_FR4(s)
         #endif
+
+        #ifdef DEBUG_RANSAC
+            #define RANSAC_PRINT(s)      Serial.print(s);
+            #define RANSAC_PRINTLN(s)    Serial.println(s);
+        #else
+            #define RANSAC_PRINT(s)
+            #define RANSAC_PRINTLN(s)
+        #endif
+
 
 #endif

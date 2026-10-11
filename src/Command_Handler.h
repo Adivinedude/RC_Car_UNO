@@ -17,7 +17,7 @@
      * @enum eSOURCE_IDENTIFIERS
      * @brief Identifies the functional block requesting an operation.
      */
-    enum eSOURCE_IDENTIFIERS : uint8_t
+enum eSOURCE_IDENTIFIERS : uint8_t
     {
         SRC_NONE = 0,
         SRC_SERIAL,

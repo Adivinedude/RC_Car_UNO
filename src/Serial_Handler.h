@@ -43,6 +43,7 @@
 
         
             static void                 N_1( uint16_t &, uint16_t &, uint16_t & );
+            static void                 N_2();
             static void                 N_3( uint16_t &, uint16_t & );
             static void                 N_4( uint16_t &, uint16_t & );
         public:

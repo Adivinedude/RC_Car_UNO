@@ -4,7 +4,7 @@
 #include "Serial_Handler.h"
 #include "Servo_Driver.h"
 #include "UltraSonic_Handler.h"
-#include "object_mapper.h"
+#include "USScan.h"
 
 enum COMMAND_HANDLER_STATES 
 {
@@ -140,7 +140,7 @@ uint32_t cCommand_Handler::loop()
                 // Deliver specifically to the Autopilot architecture
                 else if (p_registry[i].source_id == SRC_OBJECTMAPPER)
                 {
-                    cObject_Mapper::ReportUSMeasurement( cUltraSonic_Handler::measurement.distance );
+                    cUSScan::ReportUSMeasurement( cUltraSonic_Handler::measurement.distance );
                 }
             }
 

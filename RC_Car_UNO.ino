@@ -5,7 +5,8 @@
 #include "src/PollingScheduler.h"
 #include "src/Servo_Driver.h"
 #include "src/UltraSonic_Handler.h"
-#include "src/object_mapper.h"
+#include "src/USScan.h"
+#include "src/RANSAC.h"
 // #include <Adafruit_NeoPixel.h>
 
 #ifdef CALIBRATE_ROBOT
@@ -24,7 +25,7 @@ uint32_t led_color = 0;
 #ifdef DEBUG_USING_SERIAL
     void serial_wait()
     {
-        for( ; Serial.availableForWrite() < 32; )
+        for( ; Serial.availableForWrite() < 60; )
         {
         }
     }
@@ -75,7 +76,11 @@ void setup() {
         PollingScheduler::addTask( cUltraSonic_Handler::loop, 100 );
 
         // task 6
-        PollingScheduler::addTask( cObject_Mapper::loop, 0 );
+        PollingScheduler::addTask( cUSScan::loop, 0 );
+
+        // task 7
+        cRansac::Setup( 25 );
+        PollingScheduler::addTask( cRansac::loop, 0);
 
     #endif
 
@@ -138,49 +143,3 @@ void loop() {
     #endif
     MLOOP_PRINTLN('e');
 }
-
-// // HC_SR04_BareTest.ino
-// // Minimal raw HC-SR04 smoke test for Arduino Uno / ATmega328
-// #include "Arduino.h"
-// const uint8_t PIN_TRIG = 13;  // PB5 — same as cUltraSonic_Handler
-// const uint8_t PIN_ECHO = 12;  // PB4 — same as cUltraSonic_Handler
-
-// void setup() {
-//     Serial.begin(9600);
-//     pinMode(PIN_TRIG, OUTPUT);
-//     pinMode(PIN_ECHO, INPUT);
-//     digitalWrite(PIN_TRIG, LOW);
-//     delay(100);  // let sensor power up
-//     Serial.println("HC-SR04 bare test ready");
-// }
-
-// void loop() {
-//     uint32_t time1, time2;
-//     // 10us trigger pulse
-//     digitalWrite(PIN_TRIG, LOW);
-//     delayMicroseconds(20);
-//     digitalWrite(PIN_TRIG, HIGH);
-//     delayMicroseconds(10);
-//     digitalWrite(PIN_TRIG, LOW);
-//     // time1 = micros();
-//     // while( !digitalRead( PIN_ECHO ) ){}
-//     // time2 = micros();
-//     // Wait for echo, up to ~30ms (≈5m max range)
-//     unsigned long duration_us = pulseIn(PIN_ECHO, HIGH, 37000UL);
-
-//     Serial.println(time2-time1);
-
-//     if (duration_us == 0) {
-//         Serial.println("TIMEOUT: no echo pulse");
-//     } else {
-//         // speed of sound ≈ 343 m/s → mm = us * 0.343 / 2 ≈ us / 5.83
-//         unsigned long distance_mm = duration_us / 5.83;
-//         Serial.print("Echo: ");
-//         Serial.print(duration_us);
-//         Serial.print(" us  ->  ~");
-//         Serial.print(distance_mm);
-//         Serial.println(" mm");
-//     }
-
-//     delay(1000);  // a few readings per second, respect latest cycle
-// }
