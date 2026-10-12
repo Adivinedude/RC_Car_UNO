@@ -1,0 +1,44 @@
+RANSAC Setup: 25
+Ready
+startMeasurement: 0 Report: 0 : 534.9836
+0: X: 534 Y: 0
+startMeasurement: 10 Report: 10 : 534.7265
+1: X: 526 Y: 92
+startMeasurement: 20 Report: 20 : 531.0417
+2: X: 498 Y: 181
+startMeasurement: 30 Report: 30 : 536.0976
+3: X: 464 Y: 268
+startMeasurement: 40 Report: 40 : 300.4409
+4: X: 230 Y: 193
+startMeasurement: 50 Report: 50 : 286.7299
+5: X: 184 Y: 219
+startMeasurement: 60 Report: 60 : 295.2993
+6: X: 147 Y: 255
+startMeasurement: 70 Report: 70 : 545.1811
+7: X: 186 Y: 512
+startMeasurement: 80 Report: 80 : 531.3845
+8: X: 92 Y: 523
+startMeasurement: 90 Report: 90 : 534.7265
+9: X: 0 Y: 534
+startMeasurement: 100 Report: 100 : 534.7265
+10: X: -93 Y: 526
+startMeasurement: 110 Report: 110 : 539.7824
+11: X: -185 Y: 507
+startMeasurement: 120 Report: 120 : 271.8193
+12: X: -136 Y: 235
+startMeasurement: 130 Report: 130 : 271.7336
+13: X: -175 Y: 208
+startMeasurement: 140 Report: 140 : 713.7399
+14: X: -547 Y: 458
+startMeasurement: 150 Report: 150 : 806.5458
+15: X: -699 Y: 403
+startMeasurement: 160 Report: 160 : 782.8088
+16: X: -736 Y: 267
+startMeasurement: 170 Report: 170 : 721.0239
+17: X: -711 Y: 125
+startMeasurement: 180 Report: 180 : 723.5947
+RANSAC 1
+RANSAC 2: done
+RANSAC 3: done
+RANSAC 4
+new segment: (534 ,0),(-699 ,403)
