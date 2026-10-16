@@ -35,11 +35,12 @@
     #define MAP_DATA_SIZE_WAYPOINT_LIST   20      // Size of the waypoint list
 
     // Object Mapper
-    #define OBJ_MAPPER_SERVO_WAIT           200000  // 100ms wait time for servo to reach start position.
+    #define OBJ_MAPPER_SERVO_WAIT           2000000  // 100ms wait time for servo to reach start position.
     #define OBJ_MAPPER_POLLING_WAIT         200000  // 100MS cycle start polling interval
 
     // Ransac algorthoum
-    #define RANSAC_POLLING_WAIT     200000    // 100ms inbetween polling
+    #define RANSAC_POLLING_WAIT     0       // 100ms inbetween polling
+    #define RANSAC_MIN_DISTANCE     50      // 50mm max distance between two points to be considered a line segment  
 
     // Enable/Disable Serial debugging
     #define DEBUG_THIS_APP
@@ -82,7 +83,13 @@
 
         // Todo: increase the buffer to prevent debug problems.
         // #define SERIAL_RX_BUFFER_SIZE 128
-        #include "HardwareSerial.h"
+        #ifndef _DEBUG
+            #include "HardwareSerial.h"
+        #else
+            #include <iostream>
+            #define F(x)    x
+            #define PROGMEM
+        #endif
     #endif
 
         #ifdef RANDOM_IR_INPUT
@@ -162,13 +169,18 @@
             #define OBJ_MAP_PRINTLN(s)
             #define OBJ_MAP_PRINT_FR4(s)
         #endif
-
-        #ifdef DEBUG_RANSAC
+        #ifdef _DEBUG
+            #define RANSAC_PRINT(s)      std::cout << s;
+            #define RANSAC_PRINTLN(s)    std::cout << s << std::endl;
+            #define RANSAC_PRINT_COORD(s) std::cout << "(" << s.x << " ," << s.y << ")";
+        #elif defined(DEBUG_RANSAC)
             #define RANSAC_PRINT(s)      Serial.print(s);
             #define RANSAC_PRINTLN(s)    Serial.println(s);
+            #define RANSAC_PRINT_COORD(s) Serial.print(F("("));Serial.print(s.x);Serial.print(F(" ,"));Serial.print(s.y);Serial.print(F(")"));
         #else
             #define RANSAC_PRINT(s)
             #define RANSAC_PRINTLN(s)
+            #define RANSAC_PRINT_COORD(s)
         #endif
 
 
