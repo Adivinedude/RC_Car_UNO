@@ -43,6 +43,7 @@
                 STATE_TRIGGER_SCAN,
                 STATE_WAIT_FOR_SCAN,
                 STATE_GENERATE_WAYPOINTS,
+                STATE_WAIT_FOR_WAYPOINTS,
                 STATE_SELECT_WAYPOINT,
                 STATE_WAIT_FOR_PATHFINDER,
                 STATE_TRAVEL,
@@ -50,7 +51,6 @@
                 STATE_TARGET_REACHED,
                 STATE_ERROR
             };
-
 
             static uint8_t          p_state;            // current state machine state
             static int16_t          p_target_x;         // target X coordinate (mm)

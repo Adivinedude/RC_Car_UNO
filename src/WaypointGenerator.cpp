@@ -21,6 +21,7 @@ void cWaypointGenerator::startProcessing()
         p_state = 1;
     }
 }
+
 uint32_t cWaypointGenerator::loop()
 {
     switch (p_state)
@@ -62,10 +63,49 @@ uint32_t cWaypointGenerator::loop()
                     int16_t ext_x = (int16_t)(dx_fpr * scale);
                     int16_t ext_y = (int16_t)(dy_fpr * scale);
 
-                    // WP1: extend backwards from begin (away from end)
-                    p_write_index = addWaypoint(begin.x - ext_x, begin.y - ext_y, p_write_index);
-                    // WP2: extend forwards from end (away from begin)
-                    p_write_index = addWaypoint(end.x + ext_x,   end.y + ext_y,   p_write_index);
+                    int16_t target_wp1_x = begin.x - ext_x;
+                    int16_t target_wp1_y = begin.y - ext_y;
+                    int16_t target_wp2_x = end.x + ext_x;
+                    int16_t target_wp2_y = end.y + ext_y;
+
+                    // PHASE 5 PATH COMPRESSION: Scan for existing waypoints linked to this parent object
+                    bool found_existing = false;
+                    uint8_t match_count = 0;
+
+                    for (uint8_t slot = 0; slot < MAP_DATA_SIZE_WAYPOINT_LIST; slot++)
+                    {
+                        if (cMapData::waypoint_list[slot].active &&
+                            cMapData::waypoint_list[slot].has_parent &&
+                            cMapData::waypoint_list[slot].parent_object == p_object_index)
+                        {
+                            // In-place update matching pair sequentially
+                            if (match_count == 0)
+                            {
+                                cMapData::waypoint_list[slot].pos.x = target_wp1_x;
+                                cMapData::waypoint_list[slot].pos.y = target_wp1_y;
+                                cMapData::waypoint_list[slot].consumed = false; // reset for path re-evaluation
+                                match_count++;
+                            }
+                            else if (match_count == 1)
+                            {
+                                cMapData::waypoint_list[slot].pos.x = target_wp2_x;
+                                cMapData::waypoint_list[slot].pos.y = target_wp2_y;
+                                cMapData::waypoint_list[slot].consumed = false;
+                                match_count++;
+                                found_existing = true;
+                                break; // Sibling pair updated completely
+                            }
+                        }
+                    }
+
+                    // Fallback to traditional FIFO loop allocations if no parent matching node exists yet
+                    if (!found_existing)
+                    {
+                        // WP1: extend backwards from begin (away from end)
+                        p_write_index = addWaypoint(target_wp1_x, target_wp1_y, p_object_index, p_write_index);
+                        // WP2: extend forwards from end (away from begin)
+                        p_write_index = addWaypoint(target_wp2_x, target_wp2_y, p_object_index, p_write_index);
+                    }
                 }
 
                 // Mark this object as processed so we don't duplicate waypoints
@@ -81,7 +121,7 @@ uint32_t cWaypointGenerator::loop()
     return YIELD_TO_OTHER_TASK(0);
 }
 
-uint8_t cWaypointGenerator::addWaypoint(int16_t x, int16_t y, uint8_t index)
+uint8_t cWaypointGenerator::addWaypoint(int16_t x, int16_t y, OBJECT_LIST_ITERATOR_TYPE parent, uint8_t index)
 {
     for (uint8_t i = 0; i < MAP_DATA_SIZE_WAYPOINT_LIST; i++)
     {
@@ -90,18 +130,24 @@ uint8_t cWaypointGenerator::addWaypoint(int16_t x, int16_t y, uint8_t index)
         if (!cMapData::waypoint_list[slot].active)
         {
             // Empty slot — use it
-            cMapData::waypoint_list[slot].pos.x = x;
-            cMapData::waypoint_list[slot].pos.y = y;
-            cMapData::waypoint_list[slot].active    = true;
+            cMapData::waypoint_list[slot].pos.x         = x;
+            cMapData::waypoint_list[slot].pos.y         = y;
+            cMapData::waypoint_list[slot].parent_object = parent;
+            cMapData::waypoint_list[slot].has_parent    = true;
+            cMapData::waypoint_list[slot].active        = true;
+            cMapData::waypoint_list[slot].consumed      = false;
             return (slot + 1) % MAP_DATA_SIZE_WAYPOINT_LIST;
         }
 
         if (cMapData::waypoint_list[slot].consumed)
         {
             // FIFO eviction: reuse the oldest consumed slot
-            cMapData::waypoint_list[slot].pos.x = x;
-            cMapData::waypoint_list[slot].pos.y = y;
-            cMapData::waypoint_list[slot].active    = true;
+            cMapData::waypoint_list[slot].pos.x         = x;
+            cMapData::waypoint_list[slot].pos.y         = y;
+            cMapData::waypoint_list[slot].parent_object = parent;
+            cMapData::waypoint_list[slot].has_parent    = true;
+            cMapData::waypoint_list[slot].active        = true;
+            cMapData::waypoint_list[slot].consumed      = false;
             return (slot + 1) % MAP_DATA_SIZE_WAYPOINT_LIST;
         }
     }

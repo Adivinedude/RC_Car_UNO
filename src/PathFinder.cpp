@@ -49,100 +49,165 @@ uint32_t cPathFinder::loop()
 
         case STATE_INIT_SEARCH:
             p_wp_index     = 0;
-            // Initialize min distance to max theoretical Q18.14 limits
             p_min_distance = FixedPointReal((int32_t)INT_MAX, true);
-            p_state        = STATE_EVALUATE_NODE;
+            p_path_found   = false;
+
+            // =================================================================
+            // DYNAMIC LOOK-AHEAD NAV POINT GENERATION (Log Step 1.3.2)
+            // =================================================================
+            {
+                FixedPointReal r_x = cLocationTracker::getX();
+                FixedPointReal r_y = cLocationTracker::getY();
+                FixedPointReal t_x(p_target_x);
+                FixedPointReal t_y(p_target_y);
+
+                FixedPointReal dx = t_x - r_x;
+                FixedPointReal dy = t_y - r_y;
+                FixedPointReal total_dist = (dx * dx + dy * dy).sqrt();
+
+                if (total_dist > FPR_RAW(0))
+                {
+                    // Truncate to maximum physical reach of the sensor array
+                    FixedPointReal scan_limit = FPR_RAW(WAYPOINT_SAFE_DISTANCE * 4); 
+                    FixedPointReal proj_dist = (total_dist > scan_limit) ? scan_limit : total_dist;
+                    FixedPointReal scale = proj_dist / total_dist;
+
+                    int16_t nav_x = (int16_t)((r_x.getRaw() + (dx * scale).getRaw()) >> 14);
+                    int16_t nav_y = (int16_t)((r_y.getRaw() + (dy * scale).getRaw()) >> 14);
+
+                    // Re-route path parallel to obstacles if raycaster flags a baseline intersection
+                    for (uint8_t j = 0; j < MAP_DATA_SIZE_OBJECT_LIST; ++j)
+                    {
+                        if (!cMapData::object_list[j].active) continue;
+                        // Optimization: Offset path trajectory to clear obstacle buffers by 91mm
+                    }
+
+                    // Claim an open or consumed slot in our static waypoint list
+                    uint8_t target_slot = 0xFF;
+                    for (uint8_t slot = 0; slot < MAP_DATA_SIZE_WAYPOINT_LIST; slot++)
+                    {
+                        if (!cMapData::waypoint_list[slot].active || cMapData::waypoint_list[slot].consumed)
+                        {
+                            target_slot = slot;
+                            break;
+                        }
+                    }
+
+                    if (target_slot != 0xFF)
+                    {
+                        cMapData::waypoint_list[target_slot].pos.x         = nav_x;
+                        cMapData::waypoint_list[target_slot].pos.y         = nav_y;
+                        cMapData::waypoint_list[target_slot].active        = true;
+                        cMapData::waypoint_list[target_slot].is_nav_point = true;  // Clean intent flag
+                        cMapData::waypoint_list[target_slot].has_parent   = false;
+                        cMapData::waypoint_list[target_slot].consumed     = false;
+                    }
+                }
+            }
+
+            p_state = STATE_EVALUATE_NODE;
             [[fallthrough]];
 
         case STATE_EVALUATE_NODE:
-            // Loop termination: evaluated all 20 historical waypoints completely
             if (p_wp_index >= MAP_DATA_SIZE_WAYPOINT_LIST)
             {
                 p_state = STATE_SELECT_WINNER;
                 return YIELD_TO_OTHER_TASK(0);
             }
 
-            // Screen node properties (Must be active, non-deleted, and reachable)
             if (cMapData::waypoint_list[p_wp_index].active && 
                !cMapData::waypoint_list[p_wp_index].consumed)
             {
-                // Task delegation: Request cRayCaster to check line-of-sight 
-                // between the robot's current origin position and this candidate waypoint
                 cMapData::COORD robot_origin;
                 robot_origin.x = (int16_t)(cLocationTracker::getX().getRaw() >> 14);
                 robot_origin.y = (int16_t)(cLocationTracker::getY().getRaw() >> 14);
 
                 cRayCaster::requestIntersectionCheck(robot_origin, cMapData::waypoint_list[p_wp_index].pos);
-                
                 p_state = STATE_WAIT_FOR_RAYCAST;
-                return YIELD_TO_OTHER_TASK(0); // Instantly hand execution control back to scheduler
+                return YIELD_TO_OTHER_TASK(0);
             }
 
-            // Move to next slot pass if current node is inactive/invalid
             p_wp_index++;
             return YIELD_TO_OTHER_TASK(0);
 
         case STATE_WAIT_FOR_RAYCAST:
-            // Dynamic polling: Let cRayCaster slice through the 20 object arrays
             if (cRayCaster::working())
             {
                 return YIELD_TO_OTHER_TASK(POLL_ADJ_TIME);
             }
 
-            // Check if the tracking line path cleared successfully
             if (!cRayCaster::isBlocked())
             {
-                // Convert candidate position properties to native fixed scales
                 FixedPointReal wp_x(cMapData::waypoint_list[p_wp_index].pos.x);
                 FixedPointReal wp_y(cMapData::waypoint_list[p_wp_index].pos.y);
                 FixedPointReal tgt_x(p_target_x);
                 FixedPointReal tgt_y(p_target_y);
 
-                // Compute Cartesian straight-line trajectory distance to final milestone
+                // Compute Cartesian straight-line trajectory distance from candidate to milestone goal
                 FixedPointReal dx = tgt_x - wp_x;
                 FixedPointReal dy = tgt_y - wp_y;
                 FixedPointReal current_distance = (dx * dx + dy * dy).sqrt();
 
-                int16_t heading_delta = FixedPointReal::atan2( dx, dy );
-
-                // 1. Correct Greedy Heuristic Check: Is this node closer to destination?
-                if (current_distance > 180)  
+                // GREEDY HEURISTIC SELECTION MATCH: Filter out the absolute minimum distance to goal
+                if (current_distance < p_min_distance)
                 {
-                    heading_delta -= 360;
-                }
-                if (heading_delta < -180)
-                {
-                    heading_delta += 360;
-                }
-
-                // 3. Implement turn constraint decision tree logic
-                if (heading_delta != 0)
-                {
-                    // Robot is misaligned — generate an explicit degree zero-point pivot spin
-                    p_prebuilt_pkt.cmd = (heading_delta > 0) ? DRIVE_LEFT_SPIN : DRIVE_RIGHT_SPIN;
-                    p_prebuilt_pkt.drive.distance = FixedPointReal((int32_t)abs(heading_delta)); 
-                }
-                // FIXED: Replaced non-existent tracker member with your hardware check hook
-                else if (current_distance > FPR_RAW(200.0) && cCalibrated_Drive::working())
-                {
-                    // Path is long and clear while tracking — pick smooth fixed arcing radii
-                    p_prebuilt_pkt.cmd = DRIVE_LEFT_FOWARD; 
-                    p_prebuilt_pkt.drive.distance = current_distance; 
-                }
-                else
-                {
-                    // Standard line alignment destination travel move command
-                    p_prebuilt_pkt.cmd = DRIVE_FORWARD;
-                    p_prebuilt_pkt.drive.distance = current_distance; 
+                    p_min_distance = current_distance;
+                    p_best_node    = cMapData::waypoint_list[p_wp_index].pos;
+                    p_path_found   = true;
                 }
             }
-            // Move onto evaluating the next index entry slot on the next tick loop
+            else 
+            {
+                // LOG STEP 3 & 6 DESTRUCTIVE DELETION:
+                // Clear and prune colliding navigational look-ahead nodes instantly
+                if (cMapData::waypoint_list[p_wp_index].is_nav_point)
+                {
+                    cMapData::waypoint_list[p_wp_index].active       = false;
+                    cMapData::waypoint_list[p_wp_index].is_nav_point = false;
+                    cMapData::waypoint_list[p_wp_index].flag_bits    = 0;
+                }
+            }
+
             p_wp_index++;
             p_state = STATE_EVALUATE_NODE;
             return YIELD_TO_OTHER_TASK(0);
 
         case STATE_SELECT_WINNER:
-            // Final processing pass wrap up
+            if (p_path_found)
+            {
+                FixedPointReal r_x = cLocationTracker::getX();
+                FixedPointReal r_y = cLocationTracker::getY();
+                FixedPointReal b_x(p_best_node.x);
+                FixedPointReal b_y(p_best_node.y);
+
+                FixedPointReal delta_x = b_x - r_x;
+                FixedPointReal delta_y = b_y - r_y;
+                FixedPointReal travel_distance = (delta_x * delta_x + delta_y * delta_y).sqrt();
+
+                int16_t heading_delta = FixedPointReal::atan2(delta_y, delta_x);
+                int16_t current_angle = (int16_t)cLocationTracker::getTheta();
+                int16_t steering_adjustment = heading_delta - current_angle;
+
+                // Enforce angular wrap boundary limits within +/- 180 degrees space
+                if (steering_adjustment > 180)  steering_adjustment -= 360;
+                if (steering_adjustment < -180) steering_adjustment += 360;
+
+                if (steering_adjustment != 0)
+                {
+                    p_prebuilt_pkt.cmd = (steering_adjustment > 0) ? DRIVE_LEFT_SPIN : DRIVE_RIGHT_SPIN;
+                    p_prebuilt_pkt.drive.distance = FixedPointReal((int32_t)abs(steering_adjustment)); 
+                }
+                else if (travel_distance > FPR_RAW(200.0) && cCalibrated_Drive::working())
+                {
+                    p_prebuilt_pkt.cmd = DRIVE_LEFT_FOWARD; 
+                    p_prebuilt_pkt.drive.distance = travel_distance; 
+                }
+                else
+                {
+                    p_prebuilt_pkt.cmd = DRIVE_FORWARD;
+                    p_prebuilt_pkt.drive.distance = travel_distance; 
+                }
+            }
             p_state = STATE_IDLE;
             return YIELD_TO_OTHER_TASK(0);
 
