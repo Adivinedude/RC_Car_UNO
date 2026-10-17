@@ -19,7 +19,8 @@ bool PollingScheduler::addTask(TaskFunction func, uint16_t worst_case_estimate_t
 {
     if(p_task_count >= POLL_MAX_TASK) 
     {
-        return false; 
+        Serial.println( F("PollingScheduler::addTask Error") );        
+        do { /* nothing */ } while( 1 );
     }
 
     size_t i = p_task_count;

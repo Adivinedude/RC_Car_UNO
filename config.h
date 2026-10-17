@@ -7,7 +7,7 @@
     #define COMMAND_HANDLER_FIFO_SIZE 8     // number of commands to store
 
     // POLLING SCHEDULER
-    #define POLL_MAX_TASK   8       // number of task to run
+    #define POLL_MAX_TASK   12      // number of task to run
     #define POLL_MAX_SKIPS  5       // number of times a task can be skipped
     #define POLL_ADJ_TIME   50      // number of ticks the polling scheduler needs to work
 
@@ -28,6 +28,7 @@
     #define ULTRASONIC_TRIGGER_HOLD         20      // 10us Time the trigger pin is held HIGH
     #define ULTRASONIC_ECHO_TIMEOUT         56000   // 28ms Maximium
     #define ULTRASONIC_COOLOFF_PERIOD       120000  // 60ms     // minimum Time inbetween pings
+    #define ULTRASONIC_OBSTACLE_DISTANCE    1000
 
     // Map Data
     #define MAP_DATA_SIZE_POINT_LIST      18      // Size of the scan point list
@@ -36,11 +37,15 @@
 
     // Object Mapper
     #define OBJ_MAPPER_SERVO_WAIT           2000000  // 100ms wait time for servo to reach start position.
-    #define OBJ_MAPPER_POLLING_WAIT         200000  // 100MS cycle start polling interval
+    #define OBJ_MAPPER_POLLING_WAIT         ULTRASONIC_ECHO_TIMEOUT  // measurement polling interval
 
     // Ransac algorthoum
     #define RANSAC_POLLING_WAIT     0       // 100ms inbetween polling
     #define RANSAC_MIN_DISTANCE     50      // 50mm max distance between two points to be considered a line segment  
+
+    // Waypoint Generator
+    #define WAYPOINT_POLLING_WAIT   10000   // IDLE time wait.
+    #define WAYPOINT_SAFE_DISTANCE  91      // Minimum distance to set waypoint away from ends of objects.
 
     // Enable/Disable Serial debugging
     #define DEBUG_THIS_APP
@@ -77,9 +82,9 @@
         // #define DEBUG_ULTRASONIC
         // #define DEBUG_ULTRASONIC_LITE
 
-        #define DEBUG_OBJ_MAP
+        // #define DEBUG_OBJ_MAP
 
-        #define DEBUG_RANSAC
+        // #define DEBUG_RANSAC
 
         // Todo: increase the buffer to prevent debug problems.
         // #define SERIAL_RX_BUFFER_SIZE 128
@@ -183,5 +188,16 @@
             #define RANSAC_PRINT_COORD(s)
         #endif
 
-
+        #ifdef DEBUG_AUTOPILOT
+            #ifdef _DEBUG
+                #define AP_PRINT(s)      std::cout << s;
+                #define AP_PRINTLN(s)    std::cout << s << std::endl;
+            #else
+                #define AP_PRINT(s)      Serial.print(s);
+                #define AP_PRINTLN(s)    Serial.println(s);
+            #endif
+        #else
+            #define AP_PRINT(s)
+            #define AP_PRINTLN(s)
+        #endif
 #endif

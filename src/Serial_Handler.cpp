@@ -5,6 +5,7 @@
 #include "useful_functions.h"
 #include "PollingScheduler.h"
 #include "USScan.h"
+#include "AutoPilot.h"
 #include <avr/pgmspace.h> 
 
 #ifdef RANDOM_IR_INPUT
@@ -13,8 +14,8 @@
 
 extern uint32_t led_color;
 
-// FixedPointReal_4    cSerial_Handler::p_speed        = FP4_RAW(250);
-// FixedPointReal_4    cSerial_Handler::p_distance     = FP4_RAW(300);
+// FixedPointReal    cSerial_Handler::p_speed        = FPR_RAW(250);
+// FixedPointReal    cSerial_Handler::p_distance     = FPR_RAW(300);
 // bool                cSerial_Handler::p_selection    = 0;
 
 uint8_t             cSerial_Handler::p_rx_buffer[64];
@@ -185,6 +186,9 @@ uint32_t cSerial_Handler::loop()
                 case 5: // Select the angle of the servo motor.
                     N_5( D1, D2 );      
                     break;
+                case 6: // Set the autopilot target location. D1=x, D2=y, D3=optional speed.
+                    N_6( D1, D2, D3 );  
+                    break;
                 case 21: // Check whether an obstacle is detected.
                     N_21( D1 );
                     break;
@@ -287,7 +291,7 @@ void cSerial_Handler::N_1( uint16_t &D1, uint16_t &D2, uint16_t &D3 )
 {
     s_command_struct s;
     s.source_id = SRC_SERIAL;
-    s.drive.distance = FP4_RAW(0); // Set to 0 to act as immediate jog mode
+    s.drive.distance = FPR_RAW(0); // Set to 0 to act as immediate jog mode
     s.drive.speed = (uint32_t)D2 * 4;
 
     switch( D1 )
@@ -322,7 +326,7 @@ void cSerial_Handler::N_3( uint16_t &D1, uint16_t &D2 )
 
               | ( D1 == 3 ? DRIVE_FORWARD    : 0 ) | ( D1 == 4 ? DRIVE_BACKWARD   : 0 );
         s.source_id = SRC_SERIAL;
-        s.drive.distance = FP4_RAW(0);
+        s.drive.distance = FPR_RAW(0);
         s.drive.speed = (uint32_t)D2 * 4;
 
         cCommand_Handler::push(s);
@@ -335,7 +339,7 @@ void cSerial_Handler::N_4( uint16_t &D1, uint16_t &D2 )
     led_color = 0x010000FF;
     s_command_struct s;
     s.source_id = SRC_SERIAL;
-    s.drive.distance = FP4_RAW(0);
+    s.drive.distance = FPR_RAW(0);
 
     s.cmd = DRIVE_LEFT_SPEED;
     s.drive.speed = (uint32_t)D1 * 4;
@@ -361,6 +365,13 @@ void cSerial_Handler::N_5( const uint16_t &D1, uint16_t &D2, const uint8_t &src)
     cCommand_Handler::push(s);
 }
 
+// Set the autopilot target location. D1 = x (mm), D2 = y (mm), D3 = optional speed (mm/sec).
+void cSerial_Handler::N_6( uint16_t &D1, uint16_t &D2, uint16_t &D3 )
+{
+    FixedPointReal speed = ( D3 > 0 ) ? FixedPointReal( D3 ) : FixedPointReal( 0 );
+    cAutoPilot::setTarget( (int16_t)D1, (int16_t)D2, speed );
+}
+
 // Check whether an obstacle is detected.
 void cSerial_Handler::N_21(const uint16_t &D1, const uint8_t & src) 
 {
@@ -377,7 +388,7 @@ void cSerial_Handler::N_102(uint16_t &D1, uint16_t &D2)
 {
     s_command_struct s;
     s.source_id = SRC_SERIAL;
-    s.drive.distance = FP4_RAW(0);
+    s.drive.distance = FPR_RAW(0);
 
     SH_PRINTLN( F("") );
     SH_PRINT( D2 );

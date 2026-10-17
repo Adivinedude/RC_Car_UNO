@@ -1,6 +1,6 @@
 #ifndef IR_HANDLER_H
 #define IR_HANDLER_H
-    #include "FixedPointReal_4.h"
+    #include "FixedPointReal.h"
     #include "Command_Handler.h"
     #include "Fixed_fifo.h"
 
@@ -23,8 +23,8 @@
             static uint32_t loop();
 
         private:
-            static FixedPointReal_4    p_Speed;
-            static FixedPointReal_4    p_Distance;
+            static FixedPointReal    p_Speed;
+            static FixedPointReal    p_Distance;
             static uint16_t            p_BCD;
             static uint8_t             p_State;  
             static uint32_t            p_ResetTimer;   

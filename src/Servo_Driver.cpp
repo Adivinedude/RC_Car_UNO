@@ -69,9 +69,10 @@ uint32_t cServo_Driver::loop()
 void cServo_Driver::SetPosition(uint8_t &val)
 {
     // Map 0-255 input down into 156 - 31
-    uint8_t scaled_ticks = static_cast<uint8_t>((FixedPointReal_4)val * FP4_RAW(125.0 / 255.0));
+    uint8_t scaled_ticks = static_cast<uint8_t>((FixedPointReal)val * FPR_RAW(125.0 / 255.0));
     
-    p_target_value = 156 - scaled_ticks;        
+    // p_target_value = 156 - scaled_ticks;   
+    p_target_value = scaled_ticks + 31;     
 }
 
 void cServo_Driver::Move( uint8_t &cmd )
@@ -79,10 +80,10 @@ void cServo_Driver::Move( uint8_t &cmd )
     switch( cmd )
     {
         case 3:
-            p_target_value += 21;
+            p_target_value -= 21;
             break;
         case 4:
-            p_target_value -= 21;
+            p_target_value += 21;
             break;
     }
 }

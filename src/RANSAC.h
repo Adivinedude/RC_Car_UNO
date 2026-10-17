@@ -4,19 +4,6 @@
 #include "../config.h"
 #include "MapData.h"
 
-// Preprocessor Type Selectors: Optimizes register size cleanly before compilation
-#if MAP_DATA_SIZE_POINT_LIST <= 255
-    #define POINT_LIST_ITERATOR_TYPE uint8_t
-#elif MAP_DATA_SIZE_POINT_LIST <= 65535
-    #define POINT_LIST_ITERATOR_TYPE uint16_t
-#endif
-
-#if MAP_DATA_SIZE_OBJECT_LIST <= 255
-    #define OBJECT_LIST_ITERATOR_TYPE uint8_t
-#elif MAP_DATA_SIZE_OBJECT_LIST <= 65535
-    #define OBJECT_LIST_ITERATOR_TYPE uint16_t
-#endif
-
 /* RANdom Sample Consensus algorithm optimized for the 8-bit ATMega328P */
 class cRansac {
     public:
@@ -28,7 +15,10 @@ class cRansac {
 
         static bool startProcessing();
 
-        /* Returns the raw state number to allow flexible external state processing */
+        /* Returns the raw state number to allow flexible external state processing 
+            if the state is not zero, the class is busy.
+            if the state is zero, the class is idle */
+
         static uint8_t getState() { return p_state; }
 
         static uint32_t loop();
@@ -38,24 +28,29 @@ class cRansac {
         static uint8_t p_state; 
 
         // Iteration Trackers (Automatically scales if map array limits are configured larger)
-        static POINT_LIST_ITERATOR_TYPE p_i;
-        static OBJECT_LIST_ITERATOR_TYPE p_j; 
-        static POINT_LIST_ITERATOR_TYPE p_k;
+        static POINT_LIST_ITERATOR_TYPE     p_iter_seg_start;
+        static OBJECT_LIST_ITERATOR_TYPE    p_iter_object; 
+        static POINT_LIST_ITERATOR_TYPE     p_iter_seg_end;
+        static POINT_LIST_ITERATOR_TYPE     p_iter_test_point;
         
         // Closest Object Trackers for Iterative Pre-Processing
-        static OBJECT_LIST_ITERATOR_TYPE p_best_obj_idx;
-        static int32_t p_min_obj_dSq;
-        static bool p_best_extA;
-        static bool p_best_extB;
+        static OBJECT_LIST_ITERATOR_TYPE    p_best_obj_idx;
+        static int32_t                      p_min_obj_dst;
+        static bool                         p_best_extA;
+        static bool                         p_best_extB;
 
         // Winning Hypothesis Buffers
-        static POINT_LIST_ITERATOR_TYPE p_best_p1_idx;
-        static POINT_LIST_ITERATOR_TYPE p_best_p2_idx;
-        static uint16_t p_max_inliers;
+        static POINT_LIST_ITERATOR_TYPE     p_best_p1_idx;
+        static POINT_LIST_ITERATOR_TYPE     p_best_p2_idx;
+        static uint16_t                     p_max_inliers;
+        static uint16_t                     p_current_inliers;
+        static uint32_t                     p_point_dst_list[MAP_DATA_SIZE_POINT_LIST];
+        static POINT_LIST_ITERATOR_TYPE     p_point_dst_list_size;
+        static POINT_LIST_ITERATOR_TYPE     p_end_of_process_tracker;
 
         /* Calculates the squared Euclidean distance between two coordinates. 
            Passed by const reference to avoid pulling copies onto the limited AVR stack. */
-        static int32_t distSq(const MapData::COORD& p1, const MapData::COORD& p2);
+        static int32_t distSq(const cMapData::COORD& p1, const cMapData::COORD& p2);
 
         /* Finds the shortest squared distance from a standalone point p to a line segment defined by endpoints a and b.
         ** It also reports whether the closest point lies beyond the segment's boundaries.
@@ -64,14 +59,17 @@ class cRansac {
             3. If the projection falls outside the line segment near endpoint a, it sets extA = true and returns the squared distance from p directly to a.
             4. If the projection falls outside near endpoint b, it sets extB = true and returns the squared distance from p directly to b.
         */
-        static int32_t pointToSegmentDistSq(const MapData::COORD& p, const MapData::COORD& a, const MapData::COORD& b, bool& extA, bool& extB);
+        static int32_t pointToSegmentDistSq(const cMapData::COORD& p, const cMapData::COORD& a, const cMapData::COORD& b, bool& extA, bool& extB);
 
         /* Determines if two line segments lie along the exact same infinite straight line */
-        static bool isCollinear(const MapData::LINE_SEGMENT& s1, const MapData::LINE_SEGMENT& s2);
+        static bool isCollinear(const cMapData::LINE_SEGMENT& s1, const cMapData::LINE_SEGMENT& s2);
 
         /* Takes two overlapping or collinear line segments and merges them into a single, comprehensive line segment that covers the maximum physical stretch.
         */
-        static MapData::LINE_SEGMENT findMaxSpan(const MapData::LINE_SEGMENT& s1, const MapData::LINE_SEGMENT& s2);
+        static cMapData::LINE_SEGMENT findMaxSpan(const cMapData::LINE_SEGMENT& s1, const cMapData::LINE_SEGMENT& s2);
+
+        /* validate a line segment doen't violate the distance between points parameter */
+        static bool validate_line_segment( const POINT_LIST_ITERATOR_TYPE a, const POINT_LIST_ITERATOR_TYPE b );
 };
 
 #endif // RANSAC_H

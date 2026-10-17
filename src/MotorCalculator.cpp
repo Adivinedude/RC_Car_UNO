@@ -4,7 +4,7 @@
 #include "useful_functions.h"
 #include "Calibration_Data.h"
 
-FixedPointReal_4 cMotorCalculator::Get_voltage_needed_for_speed(bool channel, FixedPointReal_4 speed) {
+FixedPointReal cMotorCalculator::Get_voltage_needed_for_speed(bool channel, FixedPointReal speed) {
     switch (channel) {
         case LEFT_WHEELS:
             return interpolateUniformTable( speed, 
@@ -25,7 +25,7 @@ FixedPointReal_4 cMotorCalculator::Get_voltage_needed_for_speed(bool channel, Fi
     }
 }
 
-FixedPointReal_4 cMotorCalculator::Get_speed_produced_by_voltage(bool channel, FixedPointReal_4 voltage) {
+FixedPointReal cMotorCalculator::Get_speed_produced_by_voltage(bool channel, FixedPointReal voltage) {
     switch (channel) {
         case LEFT_WHEELS: 
             return interpolateUniformTable( voltage, 
@@ -51,12 +51,12 @@ uint32_t cMotorCalculator::process_calculations(    const   uint32_t            
                                                             uint8_t             &command,
                                                             int16_t             &pwm_left_target,
                                                             int16_t             &pwm_right_target,
-                                                            FixedPointReal_4    &speed,
-                                                            FixedPointReal_4    &distance,
+                                                            FixedPointReal    &speed,
+                                                            FixedPointReal    &distance,
                                                             uint32_t            &duration,
                                                             uint32_t            &start_time )
 {
-    static FixedPointReal_4 voltage[3];         // { < left motor voltage >, <right motor voltage>, <battery voltage> }
+    static FixedPointReal voltage[3];         // { < left motor voltage >, <right motor voltage>, <battery voltage> }
     // Calibration tables are non linear, and it is possible for the two tables to disagree causing a infinate loop.
     // This is the lookup table tie breaker
     static uint16_t  inf_loop_breaker;  
@@ -90,7 +90,7 @@ uint32_t cMotorCalculator::process_calculations(    const   uint32_t            
             voltage[0] = 0;
             voltage[1] = 0;
             voltage[2] = AnalogRead_Get();  // store the raw ADC battery measurement
-            voltage[2] *= FP4_RAW(0.0082);  // Multiply the measurement by a coefficient to get the battery voltage.
+            voltage[2] *= FPR_RAW(0.0082);  // Multiply the measurement by a coefficient to get the battery voltage.
             inf_loop_breaker = 0;         // Reset the lookup table tie breaker
             state++;
             return 0;   // YIELD to other task   

@@ -13,8 +13,8 @@ uint32_t            cCalibrated_Drive::cmd_start_time  = 0;
 uint8_t             cCalibrated_Drive::p_state         = 0;
 uint8_t             cCalibrated_Drive::p_command       = 0;
 uint8_t             cCalibrated_Drive::p_current_command = 0;
-FixedPointReal_4    cCalibrated_Drive::p_distance;
-FixedPointReal_4    cCalibrated_Drive::p_speed;
+FixedPointReal    cCalibrated_Drive::p_distance;
+FixedPointReal    cCalibrated_Drive::p_speed;
 
 int16_t             cCalibrated_Drive::p_pwm_left_current   = 0;
 int16_t             cCalibrated_Drive::p_pwm_right_current  = 0;
@@ -26,7 +26,7 @@ void cCalibrated_Drive::setup()
     cTB6612::setup();
 }
 
-void cCalibrated_Drive::cmd( uint8_t command, FixedPointReal_4 distance, FixedPointReal_4 speed )
+void cCalibrated_Drive::cmd( uint8_t command, FixedPointReal distance, FixedPointReal speed )
 {
     p_command = command;
     p_distance = distance;

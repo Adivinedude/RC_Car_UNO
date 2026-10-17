@@ -1,7 +1,7 @@
 #ifndef MOTORCALCULATOR_H
 #define MOTORCALCULATOR_H
     #include "../config.h"
-    #include "FixedPointReal_4.h"
+    #include "FixedPointReal.h"
 
     class cMotorCalculator
     {
@@ -12,15 +12,15 @@
                                                             uint8_t             &command,
                                                             int16_t             &pwm_left_target,
                                                             int16_t             &pwm_right_target,
-                                                            FixedPointReal_4    &speed,
-                                                            FixedPointReal_4    &distance,
+                                                            FixedPointReal    &speed,
+                                                            FixedPointReal    &distance,
                                                             uint32_t            &duration,
                                                             uint32_t            &start_time );
         
         private:
             // Table loopup methods
-            static FixedPointReal_4 Get_voltage_needed_for_speed(  bool channel, FixedPointReal_4 speed );
-            static FixedPointReal_4 Get_speed_produced_by_voltage( bool channel, FixedPointReal_4 voltage );
+            static FixedPointReal Get_voltage_needed_for_speed(  bool channel, FixedPointReal speed );
+            static FixedPointReal Get_speed_produced_by_voltage( bool channel, FixedPointReal voltage );
     };
 
 #endif

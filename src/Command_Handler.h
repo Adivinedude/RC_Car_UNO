@@ -1,6 +1,7 @@
 #ifndef COMMAND_HANDLER_H
 #define COMMAND_HANDLER_H
-    #include "FixedPointReal_4.h"
+    #include "../config.h"
+    #include "FixedPointReal.h"
     #include "Fixed_fifo.h"
     #include "TB6612.h"
 
@@ -22,7 +23,8 @@ enum eSOURCE_IDENTIFIERS : uint8_t
         SRC_NONE = 0,
         SRC_SERIAL,
         SRC_IR,
-        SRC_OBJECTMAPPER
+        SRC_US_SCANNER,
+        SRC_AUTOPILOT
     };
 
     enum DIRECTION_IDENTIFIERS : uint8_t
@@ -63,8 +65,8 @@ enum eSOURCE_IDENTIFIERS : uint8_t
         {
             // Layout 1: Drive controls (cmd < DRIVE_EOL)
             struct {
-                FixedPointReal_4 distance;
-                FixedPointReal_4 speed;
+                FixedPointReal distance;
+                FixedPointReal speed;
             } drive;
 
             // Layout 2: Servo absolute Move (cmd == CMD_SERVO_JOG)
@@ -81,7 +83,7 @@ enum eSOURCE_IDENTIFIERS : uint8_t
             // Layout 4: Distance Sensors (cmd == CMD_ULTRASONIC_CHECK)
             struct {
                 uint8_t type;
-                FixedPointReal_4 distance;
+                FixedPointReal distance;
             } sensor;
 
             uint32_t raw_payload[2]; 

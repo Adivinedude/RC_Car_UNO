@@ -58,7 +58,7 @@ uint32_t cUltraSonic_Handler::loop()
             if( (PCMSK0 & _BV(PCINT4)) == 0 ) 
             {
                 US_PRINTLN( F( "US state 2" ) );
-                measurement.distance = ( (FixedPointReal_4)( (stop_time - start_time ) ) * FP4_RAW(0.08575) ); // millimeters
+                measurement.distance = ( (FixedPointReal)( (stop_time - start_time ) ) * FPR_RAW(0.08575) ); // millimeters
             } else {
                 US_PRINTLN( F( "US state 2 failed" ) );
                 measurement.status |= STATUS::TIMEOUT; // set error flag

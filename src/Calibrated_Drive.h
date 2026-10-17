@@ -1,7 +1,7 @@
 #ifndef CALIBRATED_DRIVE_H
 #define CALIBRATED_DRIVE_H
 
-    #include "FixedPointReal_4.h"
+    #include "FixedPointReal.h"
     
     class cCalibrated_Drive {
         public:
@@ -15,7 +15,7 @@
             * @param distance The number of MM to travel (or degrees for spin). Zero to jog until stopped
             * @param speed The maximum speed to travel in mm/sec. Speed is not guaranteed.
             */
-            static void cmd( unsigned char command, FixedPointReal_4 distance = 0, FixedPointReal_4 speed = 0 );
+            static void cmd( unsigned char command, FixedPointReal distance = 0, FixedPointReal speed = 0 );
 
             /*
             * Execute in main loop so non-blocking functions work
@@ -44,8 +44,8 @@
 
             static uint8_t          p_command;          // Current requested opcode parameter
             static uint8_t          p_current_command;  // Current running opcode parameter
-            static FixedPointReal_4 p_distance;         // Requested distance or angle parameter
-            static FixedPointReal_4 p_speed;            // Requested speed parameter
+            static FixedPointReal p_distance;         // Requested distance or angle parameter
+            static FixedPointReal p_speed;            // Requested speed parameter
             static int16_t          p_pwm_left_current;
             static int16_t          p_pwm_right_current;
             static int16_t          p_pwm_left_target;

@@ -3,7 +3,7 @@
 #define SERVO_DRIVER_H
 
 #include <avr/io.h>
-#include "FixedPointReal_4.h"
+#include "FixedPointReal.h"
 
 class cServo_Driver {
     private:

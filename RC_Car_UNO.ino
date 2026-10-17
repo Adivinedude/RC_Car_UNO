@@ -7,12 +7,17 @@
 #include "src/UltraSonic_Handler.h"
 #include "src/USScan.h"
 #include "src/RANSAC.h"
+#include "src/AutoPilot.h"
+#include "src/WaypointGenerator.h"
+#include "src/RayCaster.h"
+#include "src/PathFinder.h"
+
 // #include <Adafruit_NeoPixel.h>
 
 #ifdef CALIBRATE_ROBOT
     #include <EEPROM.h>
     #define BATTERY_ADDRESS 0
-    FixedPointReal_4 BatteryVoltage;
+    FixedPointReal BatteryVoltage;
     bool eeprom_save_flag = false;
 #endif
 
@@ -82,6 +87,21 @@ void setup() {
         cRansac::Setup( 25 );
         PollingScheduler::addTask( cRansac::loop, 0);
 
+        // task 8 - Autopilot
+        cAutoPilot::setup();
+        PollingScheduler::addTask( cAutoPilot::loop, 0);
+
+        // task 9 - WaypointGenerator
+        cWaypointGenerator::setup();
+        PollingScheduler::addTask( cWaypointGenerator::loop, 0);
+
+        // task 10 - Asynchronous Ray Intersection Caster
+        cRayCaster::setup();
+        PollingScheduler::addTask( cRayCaster::loop, 0);
+
+        // task 11 - Greedy Global Backtrack Path Planner
+        cPathFinder::setup();
+        PollingScheduler::addTask( cPathFinder::loop, 0); 
     #endif
 
     Serial.println("Ready");

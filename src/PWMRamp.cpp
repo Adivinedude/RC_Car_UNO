@@ -1,5 +1,8 @@
 #include "PWMRamp.h"
 #include "TB6612.h"
+#ifndef abs
+    #define abs(x) ((x)>0?(x):-(x))
+#endif
 
 void cPWMRamp::process_command_changes(     const   uint32_t    &ticks,
                                             const   uint8_t     &command,

@@ -2,7 +2,7 @@
 #define SERIAL_HANDLER_H
 #include "HardwareSerial.h"
 
-    #include "FixedPointReal_4.h"
+    #include "FixedPointReal.h"
     #include "Command_Handler.h"
     #include "Fixed_fifo.h"
     #include "Servo_Driver.h"
@@ -32,8 +32,8 @@
             static void     send_message( const uint16_t m );
 
         private:
-            // static FixedPointReal_4     p_speed;
-            // static FixedPointReal_4     p_distance;   
+            // static FixedPointReal     p_speed;
+            // static FixedPointReal     p_distance;   
             // static bool                 p_selection;
             static uint8_t              p_state;
             static uint8_t              p_rx_buffer[RX_BUFFER_SIZE];
@@ -46,6 +46,7 @@
             static void                 N_2();
             static void                 N_3( uint16_t &, uint16_t & );
             static void                 N_4( uint16_t &, uint16_t & );
+            static void                 N_6( uint16_t &, uint16_t &, uint16_t & );
         public:
             static void                 N_5(  const uint16_t &, uint16_t &, const uint8_t & = SRC_SERIAL);
             static void                 N_21( const uint16_t&, const uint8_t & = SRC_SERIAL );

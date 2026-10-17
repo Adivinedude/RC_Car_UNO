@@ -14,8 +14,8 @@ extern uint32_t time_ticks;
 #define PREAMBLE_THRESHOLD     25000UL    // 12.5ms safety window to detect start pulse
 #define LOGICAL_MIDPOINT       3375UL     // 1,687.5us midpoint between data 0 and data 1
 
-FixedPointReal_4    cIR_Handler::p_Speed          = FP4_RAW(250);
-FixedPointReal_4    cIR_Handler::p_Distance       = FP4_RAW(304.8);
+FixedPointReal    cIR_Handler::p_Speed          = FPR_RAW(250);
+FixedPointReal    cIR_Handler::p_Distance       = FPR_RAW(304.8);
 uint16_t            cIR_Handler::p_BCD            = 0;
 uint8_t             cIR_Handler::p_State          = 0;
 uint32_t            cIR_Handler::p_ResetTimer     = 0;
@@ -187,13 +187,13 @@ uint32_t cIR_Handler::loop()
                         break;
                     case 1: // IR_LEFT
                         ir_pkt.cmd = DRIVE_LEFT_SPIN;
-                        ir_pkt.drive.distance = p_Distance;
+                        ir_pkt.drive.distance = p_Distance; // p_Distance is a placeholder for Degree's to spin
                         ir_pkt.drive.speed = p_Speed;
                         cCommand_Handler::push( ir_pkt );
                         break;
                     case 2: // IR_RIGHT
                         ir_pkt.cmd = DRIVE_RIGHT_SPIN;
-                        ir_pkt.drive.distance = p_Distance;
+                        ir_pkt.drive.distance = p_Distance; // p_Distance is a placeholder for Degree's to spin
                         ir_pkt.drive.speed = p_Speed;
                         cCommand_Handler::push( ir_pkt );
                         break;
@@ -208,12 +208,12 @@ uint32_t cIR_Handler::loop()
                         cCommand_Handler::push( ir_pkt );
                         break;
                     case 5: // IR_STAR: Convert BCD to distance
-                        p_Distance = (FixedPointReal_4)(((p_BCD >> 12) & 0x0F) * 1000 + ((p_BCD >> 8) & 0x0F) * 100 
+                        p_Distance = (FixedPointReal)(((p_BCD >> 12) & 0x0F) * 1000 + ((p_BCD >> 8) & 0x0F) * 100 
                                     + ((p_BCD >> 4) & 0x0F) * 10 + (p_BCD & 0x0F));
                         p_BCD = 0;
                         break;
                     case 6: // IR_POUND: Convert BCD to speed
-                        p_Speed = (FixedPointReal_4)(((p_BCD >> 12) & 0x0F) * 1000 + ((p_BCD >> 8) & 0x0F) * 100 
+                        p_Speed = (FixedPointReal)(((p_BCD >> 12) & 0x0F) * 1000 + ((p_BCD >> 8) & 0x0F) * 100 
                                        + ((p_BCD >> 4) & 0x0F) * 10 + (p_BCD & 0x0F));
                         p_BCD = 0;
                         break;

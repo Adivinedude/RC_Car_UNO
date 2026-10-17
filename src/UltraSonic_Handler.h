@@ -1,7 +1,7 @@
 #ifndef ULTRASONIC_HANDLER_H
 #define ULTRASONIC_HANDLER_H
     #include "../config.h"
-    #include "FixedPointReal_4.h"
+    #include "FixedPointReal.h"
 
 
     class cUltraSonic_Handler
@@ -11,7 +11,7 @@
             struct sUS_Report
             {
                 uint8_t status;
-                FixedPointReal_4 distance;
+                FixedPointReal distance;
             };
             enum STATUS
             {

@@ -5,6 +5,7 @@
 #include "Servo_Driver.h"
 #include "UltraSonic_Handler.h"
 #include "USScan.h"
+#include "AutoPilot.h"
 
 enum COMMAND_HANDLER_STATES 
 {
@@ -23,7 +24,7 @@ uint8_t           cCommand_Handler::p_registry_count = 0;
 void cCommand_Handler::push( s_command_struct s )
 {
     // --- ROUTE GROUP 1: High-Priority Immediate Jogs (Distance == 0) ---
-    if (s.cmd < DRIVE_EOL && s.drive.distance == FP4_RAW(0))
+    if (s.cmd < DRIVE_EOL && s.drive.distance == FPR_RAW(0))
     {
         cCalibrated_Drive::cmd( s.cmd, s.drive.distance, s.drive.speed );
         if (s.source_id == SRC_SERIAL) cSerial_Handler::send_ok();
@@ -36,7 +37,7 @@ void cCommand_Handler::push( s_command_struct s )
         if (s.servo_angle.id == 1)
         {
             // Maps 0-180 degrees into a clean 0-255 universal hardware value
-            uint8_t scaled_val = static_cast<uint8_t>((FixedPointReal_4)s.servo_angle.angle * FP4_RAW(255.0 / 180.0));
+            uint8_t scaled_val = static_cast<uint8_t>((FixedPointReal)s.servo_angle.angle * FPR_RAW(255.0 / 180.0));
             cServo_Driver::SetPosition( scaled_val );
         }
         if (s.source_id == SRC_SERIAL) cSerial_Handler::send_ok();
@@ -103,8 +104,7 @@ void cCommand_Handler::push( s_command_struct s )
 }
 
 uint32_t cCommand_Handler::loop()
-{
-    
+{  
     // --- STATE: Non-Blocking Telemetry Broadcast Delivery ---
     if (p_state & CH_WAIT_FOR_SENSOR)
     {
@@ -118,8 +118,8 @@ uint32_t cCommand_Handler::loop()
                 {
                     if (p_registry[i].request_type == 1) // Obstacle binary evaluation flag
                     {
-                        // Deduce presence if distance is below an arbitrary 200mm threshold
-                        if (cUltraSonic_Handler::measurement.distance < FP4_RAW(200)) {
+                        // Deduce presence if distance is below an arbitrary threshold
+                        if (cUltraSonic_Handler::measurement.distance < FPR_RAW(ULTRASONIC_OBSTACLE_DISTANCE)) {
                             cSerial_Handler::send_message( F("_true") );
                         } else {
                             cSerial_Handler::send_message( F("_false") );
@@ -137,10 +137,17 @@ uint32_t cCommand_Handler::loop()
                     }
                 }
                 
-                // Deliver specifically to the Autopilot architecture
-                else if (p_registry[i].source_id == SRC_OBJECTMAPPER)
+                // Deliver specifically to the Ultra Sonic Scanner Module
+                else if (p_registry[i].source_id == SRC_US_SCANNER)
                 {
                     cUSScan::ReportUSMeasurement( cUltraSonic_Handler::measurement.distance );
+                }
+
+                // Deliver specifically to the AutoPilot Module
+                else if (p_registry[i].source_id == SRC_AUTOPILOT )
+                {
+                    // Deduce presence if distance is below an arbitrary threshold
+                    cAutoPilot::reportObstacleCheckResult( cUltraSonic_Handler::measurement.distance < FPR_RAW(ULTRASONIC_OBSTACLE_DISTANCE) );
                 }
             }
 

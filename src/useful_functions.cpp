@@ -60,37 +60,37 @@ uint16_t AnalogRead_Get()
 // Divider ratio = R2 / (R1 + R2) -> Inversion factor = (R1 + R2) / R2
 // Resistor values in Ohms
 /*
-const FixedPointReal_4 R1 = 10000; 
-const FixedPointReal_4 R2 = 1500; 
-const FixedPointReal_4 DIVIDER_FACTOR = (R1 + R2) / R2; 
-const FixedPointReal_4 REF_VOLTAGE = 1.1;
-const FixedPointReal_4 ADC_RESOLUTION = 1023.0;
-const FixedPointReal_4 VOLTS_PER_STEP = REF_VOLTAGE / ADC_RESOLUTION;
-const FixedPointReal_4 CONVERSION_FACTOR = DIVIDER_FACTOR * VOLTS_PER_STEP;
+const FixedPointReal R1 = 10000; 
+const FixedPointReal R2 = 1500; 
+const FixedPointReal DIVIDER_FACTOR = (R1 + R2) / R2; 
+const FixedPointReal REF_VOLTAGE = 1.1;
+const FixedPointReal ADC_RESOLUTION = 1023.0;
+const FixedPointReal VOLTS_PER_STEP = REF_VOLTAGE / ADC_RESOLUTION;
+const FixedPointReal CONVERSION_FACTOR = DIVIDER_FACTOR * VOLTS_PER_STEP;
 */
-const FixedPointReal_4 CONVERSION_FACTOR = FP4_RAW(0.0082);
+const FixedPointReal CONVERSION_FACTOR = FPR_RAW(0.0082);
 
 void ReadBatteryVoltage_setup()
 {
     DDRC &= ~(1<<PC3); //pinMode(A3, INPUT);
 }
 
-FixedPointReal_4 ReadBatteryVoltage()
+FixedPointReal ReadBatteryVoltage()
 {
     ADMUX = (1 << REFS1) | (1 << REFS0);
     performAnalogRead(3);
     return performAnalogRead(3) * CONVERSION_FACTOR;
 }
 
-FixedPointReal_4 interpolateUniformTable(FixedPointReal_4 input, 
-                                            const FixedPointReal_4* offsetTable,
-                                            const FixedPointReal_4* slopeTable, 
+FixedPointReal interpolateUniformTable(FixedPointReal input, 
+                                            const FixedPointReal* offsetTable,
+                                            const FixedPointReal* slopeTable, 
                                             uint8_t tableSize, 
-                                            FixedPointReal_4 startInput, 
-                                            FixedPointReal_4 stepSize)
+                                            FixedPointReal startInput, 
+                                            FixedPointReal stepSize)
 {
     uint8_t index;
-    FixedPointReal_4 x_1;
+    FixedPointReal x_1;
     // Step 1 find the index
     if (input <= startInput)
     {   // if <= use the first data points
@@ -107,9 +107,9 @@ FixedPointReal_4 interpolateUniformTable(FixedPointReal_4 input,
     x_1 = (index * stepSize) + startInput;
 
     // 2. Copy the offset and slope from PROGMEM
-    FixedPointReal_4 offset, slope;
-    memcpy_P( &offset, &offsetTable[index], sizeof(FixedPointReal_4) );
-    memcpy_P(  &slope,  &slopeTable[index], sizeof(FixedPointReal_4) );
+    FixedPointReal offset, slope;
+    memcpy_P( &offset, &offsetTable[index], sizeof(FixedPointReal) );
+    memcpy_P(  &slope,  &slopeTable[index], sizeof(FixedPointReal) );
     
     // // 3. Calculate (slope*(x-x_1)) + offset)
     return (slope * (input - x_1 )) + offset;

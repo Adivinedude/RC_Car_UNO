@@ -1,12 +1,12 @@
 #include "LocationTracker.h"
 #include "TB6612.h"
 
-FixedPointReal_4 cLocationTracker::p_x = FP4_RAW(0);
-FixedPointReal_4 cLocationTracker::p_y = FP4_RAW(0);
+FixedPointReal cLocationTracker::p_x = FPR_RAW(0);
+FixedPointReal cLocationTracker::p_y = FPR_RAW(0);
 int16_t          cLocationTracker::p_theta = 0;
 uint32_t         cLocationTracker::p_last_position_update = 0;
 
-void cLocationTracker::resetPosition(const FixedPointReal_4 &x, const FixedPointReal_4 &y, int16_t theta, uint32_t &ticks) 
+void cLocationTracker::resetPosition(const FixedPointReal &x, const FixedPointReal &y, int16_t theta, uint32_t &ticks) 
 {
     p_x = x;
     p_y = y;
@@ -22,11 +22,11 @@ void cLocationTracker::update_position( const   uint32_t    ticks,
                                         const   int16_t     &pwm_right_current,
                                         const   int16_t     &pwm_left_target,  
                                         const   int16_t     &pwm_right_target,
-                                        const   FixedPointReal_4 &speed )
+                                        const   FixedPointReal &speed )
 {
     static uint32_t     elapsed_ticks;
     static 
-    FixedPointReal_4    dt,
+    FixedPointReal    dt,
                         left_speed,
                         right_speed;
     static uint8_t      update_position_state = 0;
@@ -52,7 +52,7 @@ void cLocationTracker::update_position( const   uint32_t    ticks,
             break;
         case 1:
             // 2.0  Convert ticks into seconds.
-            dt = FixedPointReal_4(elapsed_ticks) / 2000000L;
+            dt = FixedPointReal(elapsed_ticks) / 2000000L;
 
             // 2.1  Linear Scaling: Map current PWM directly to estimated base speed (mm/s)
             left_speed = 0;
@@ -96,10 +96,10 @@ void cLocationTracker::update_position( const   uint32_t    ticks,
             // 4.0  Track Orientation Changes
             {
                 int32_t             new_theta;
-                FixedPointReal_4    diff_speed, 
+                FixedPointReal    diff_speed, 
                                     delta_deg;
                 // constexpr float deg_per_mm_factor = 180.0 / ( 3.1416 * WHEEL_BASE_WIDTH_MM );
-                constexpr FixedPointReal_4 deg_per_mm_factor = FP4_RAW( 180.0 / ( 3.1416 * WHEEL_BASE_WIDTH_MM ) );
+                constexpr FixedPointReal deg_per_mm_factor = FPR_RAW( 180.0 / ( 3.1416 * WHEEL_BASE_WIDTH_MM ) );
 
                 // 180 / (3.1416 * 120)   = 180 / 376.8 = 0.4774
                 //left spin  = 100:-100 |  200 * 0.1 * 0.4774 =  9.548
@@ -117,7 +117,7 @@ void cLocationTracker::update_position( const   uint32_t    ticks,
         case 4:
             // 5. Track Position Translations
             {
-                FixedPointReal_4    avg_speed,
+                FixedPointReal    avg_speed,
                                     distance_step,
                                     move_x,
                                     move_y;
@@ -125,8 +125,8 @@ void cLocationTracker::update_position( const   uint32_t    ticks,
                 avg_speed     = (left_speed + right_speed) / 2;
                 distance_step = avg_speed * dt;
 
-                move_x = distance_step * FixedPointReal_4::cos(p_theta);
-                move_y = distance_step * FixedPointReal_4::sin(p_theta);
+                move_x = distance_step * FixedPointReal::cos(p_theta);
+                move_y = distance_step * FixedPointReal::sin(p_theta);
 
                 p_x = p_x + move_x;
                 p_y = p_y + move_y;
