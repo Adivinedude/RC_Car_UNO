@@ -1,6 +1,5 @@
 #ifndef MOTORCALCULATOR_H
 #define MOTORCALCULATOR_H
-    #include "../config.h"
     #include "FixedPointReal.h"
 
     class cMotorCalculator

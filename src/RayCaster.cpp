@@ -71,7 +71,7 @@ uint32_t cRayCaster::loop()
             }
 
             p_object_index++;
-            return YIELD_TO_OTHER_TASK(0); // Yield to let other tasks breathe
+            return YIELD_TO_OTHER_TASK(0); // Yield to other tasks
 
         default:
             p_state = 0;

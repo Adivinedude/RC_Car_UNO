@@ -8,12 +8,6 @@ cUltraSonic_Handler::sUS_Report cUltraSonic_Handler::measurement = {0, 0};
 uint16_t cUltraSonic_Handler::start_time = 0;
 uint16_t cUltraSonic_Handler::stop_time = 0;
 
-
-ISR(PCINT0_vect)
-{
-    cUltraSonic_Handler::PinChangeIntrrupt();
-}
-
 void cUltraSonic_Handler::setup()
 {
     US_PRINTLN( F( "USsetup()" ) );
@@ -21,6 +15,7 @@ void cUltraSonic_Handler::setup()
     DDRB  |=  (1<<PB5);     // pinMode(13, OUTPUT)  // trigger
     PORTB &= ~(1<<PB5);     // SET pin 12 LOW       // trigger: OFF
     DDRB  &= ~(1<<PB4);     // pinMode(12, INPUT);  // echo
+
     PCICR |= _BV(PCIE0);    // Enable Pin Change Interrupts for the PCIE0 group (Pins 8 to 13)
     PCMSK0 &= ~_BV(PCINT4); // Disable Pin Change Interrupts for PIN 12
 }
@@ -65,7 +60,9 @@ uint32_t cUltraSonic_Handler::loop()
             }
             PCMSK0 &= ~_BV(PCINT4); // Disable pin change interrupts if timeout hit
             p_state = 0;
+            US_PRINT( F( "US time: " ) );
             US_PRINTLN( start_time );
+            US_PRINT( F( "US time: " ) );
             US_PRINTLN( stop_time );
             return YIELD_TO_OTHER_TASK(ULTRASONIC_COOLOFF_PERIOD);
         default:
@@ -76,6 +73,7 @@ uint32_t cUltraSonic_Handler::loop()
 
 void cUltraSonic_Handler::Startmeasurement()
 {
+    US_PRINTLN( F( "US start" ) );
     p_state = 1;
     measurement = {0,0};
 }

@@ -31,25 +31,27 @@
     #define ULTRASONIC_OBSTACLE_DISTANCE    1000
 
     // Braking fence / Active Steering Safety Monitor
-    #define BRAKING_FENCE_THRESHOLD_MM      300   // Brake if an obstacle is closer than this (mm)
-    #define BRAKING_FENCE_HYSTERESIS_MM     50    // Release brake only beyond threshold + hysteresis (mm)
+    #define BRAKING_FENCE_THRESHOLD_MM      100   // Brake if an obstacle is closer than this (mm)
+    #define BRAKING_FENCE_HYSTERESIS_MM     25    // Release brake only beyond threshold + hysteresis (mm)
 
     // Map Data
-    #define MAP_DATA_SIZE_POINT_LIST      18      // Size of the scan point list
+    #define MAP_DATA_SIZE_POINT_LIST      19      // Size of the scan point list
     #define MAP_DATA_SIZE_OBJECT_LIST     20      // Size of the object list
     #define MAP_DATA_SIZE_WAYPOINT_LIST   20      // Size of the waypoint list
 
     // Object Mapper
-    #define OBJ_MAPPER_SERVO_WAIT           2000000  // 100ms wait time for servo to reach start position.
-    #define OBJ_MAPPER_POLLING_WAIT         ULTRASONIC_ECHO_TIMEOUT  // measurement polling interval
+    #define SCAN_SERVO_WAIT         2000000                  // 100ms wait time for servo to reach start position.
+    #define SCAN_POLLING_WAIT       ULTRASONIC_ECHO_TIMEOUT // measurement polling interval
 
     // Ransac algorthoum
-    #define RANSAC_POLLING_WAIT     0       // 100ms inbetween polling
-    #define RANSAC_MIN_DISTANCE     50      // 50mm max distance between two points to be considered a line segment  
+    #define RANSAC_POLLING_WAIT     100       // 100ms inbetween polling
+    #define RANSAC_MIN_DISTANCE     200      // 50mm max distance between two points to be considered a line segment  
 
     // Waypoint Generator
     #define WAYPOINT_POLLING_WAIT   10000   // IDLE time wait.
     #define WAYPOINT_SAFE_DISTANCE  91      // Minimum distance to set waypoint away from ends of objects.
+
+    #define AUTOPILOT_POLLING_WAIT  10000   // IDLE time wait
 
     // Enable/Disable Serial debugging
     #define DEBUG_THIS_APP
@@ -62,20 +64,23 @@
 
         #define DISABLE_DRIVE        // Disables wheel drive
 
-        // #define DISABLE_IR_REMOTE    // Stops the kids from using the tv remote to control the car
+        #define DISABLE_IR_REMOTE    // Stops the kids from using the tv remote to control the car
+        // #define IR_HANDLER_DEBUG        
 
         // #define RANDOM_IR_INPUT      // Generate random valid IR inputs for load testing.
 
         #define PROFILER 30             // Print average time for main loop to serial
 
-        // #define CAL_DRIVE_CMD_PRINT  // Print Calibrated_Drive debug information
+        #define CAL_DRIVE_CMD_PRINT  // Print Calibrated_Drive debug information
 
         // #define DEBUG_TB6612
 
         // #define MAIN_LOOP_PRINT      // Print Main Loop debug information
 
+        // #define CMD_HANDLER_PRINT
+
         // #define SERIAL_HANDLER_PRINT             // Print serial handler debug information
-        // #define SERIAL_HANDLER_ECHO_COMMANDS     // Echo all received commands
+        #define SERIAL_HANDLER_ECHO_COMMANDS     // Echo all received commands
         // #define SERIAL_HANDLER_BUFFER_PRINT_FULL // Print a detailed view of the buffer
         
         #define POLLING_SCHEDULER_DISABLE_TASK_SKIPPING      // Disables slow task skipping
@@ -84,11 +89,15 @@
         // #define DEBUG_TB6612
 
         // #define DEBUG_ULTRASONIC
-        // #define DEBUG_ULTRASONIC_LITE
+        #define SCAN_DISPLAY_POINTS
 
-        // #define DEBUG_OBJ_MAP
+        // #define DEBUG_SCAN
 
-        // #define DEBUG_RANSAC
+        #define DEBUG_RANSAC
+
+        #define DEBUG_AUTOPILOT
+
+        #define DEBUG_PATHFINDER
 
         // Todo: increase the buffer to prevent debug problems.
         // #define SERIAL_RX_BUFFER_SIZE 128
@@ -101,8 +110,26 @@
         #endif
     #endif
 
+inline void printHex32(uint32_t value) 
+{
+    for (int i = 7; i >= 0; i--) {
+        uint8_t nibble = (value >> (i * 4)) & 0x0F;
+        Serial.print(nibble, HEX);
+    }
+}
+
         #ifdef RANDOM_IR_INPUT
             #define RANDOM_IR_INPUT_INTERVAL 10 // ms between IR commands.
+        #endif
+
+        #ifdef IR_HANDLER_DEBUG
+            #define IR_PRINT(s)      Serial.print(s);
+            #define IR_PRINTX(s,t)   Serial.print(s,t);
+            #define IR_PRINTLN(s)    Serial.println(s);
+        #else
+            #define IR_PRINT(s)
+            #define IR_PRINTX(s,t)
+            #define IR_PRINTLN(s)
         #endif
 
         #ifdef CAL_DRIVE_CMD_PRINT
@@ -125,6 +152,20 @@
             #define MLOOP_PRINT(s)
             #define MLOOP_PRINTX(s,t)
             #define MLOOP_PRINTLN(s)
+        #endif
+
+        #ifdef CMD_HANDLER_PRINT
+            #define CMD_PRINT(s)      Serial.print(s);
+            #define CMD_PRINTX(s,t)   Serial.print(s,t);
+            #define CMD_PRINTLN(s)    Serial.println(s);
+            #define CMD_PRINTHEX(s)   printHex32(s);
+            #define CMD_PRINT_FR4(s)  s.printTo(Serial);
+        #else
+            #define CMD_PRINT(s)
+            #define CMD_PRINTX(s,t)
+            #define CMD_PRINTLN(s)
+            #define CMD_PRINTHEX(s)
+            #define CMD_PRINT_FR4(s)
         #endif
 
         #ifdef SERIAL_HANDLER_PRINT
@@ -150,33 +191,31 @@
         #endif
 
         #ifdef DEBUG_ULTRASONIC
-            #define DEBUG_ULTRASONIC_LITE
-
+            #ifndef SCAN_DISPLAY_POINTS
+                #define SCAN_DISPLAY_POINTS
+            #endif
             #define US_PRINT(s)      Serial.print(s);
             #define US_PRINTLN(s)    Serial.println(s);
         #else
             #define US_PRINT(s)
             #define US_PRINTLN(s)
         #endif
-
-        #ifdef DEBUG_ULTRASONIC_LITE
-            #define USL_PRINT(s)      Serial.print(s);
-            #define USL_PRINTLN(s)    Serial.println(s);
-            #define USL_PRINT_FR4(s)  s.printTo(Serial);
+        #ifdef SCAN_DISPLAY_POINTS
+            #define POINTS_PRINT(s)      Serial.print(s);
+            #define POINTS_PRINTLN(s)    Serial.println(s);
         #else
-            #define USL_PRINT(s)
-            #define USL_PRINTLN(s)
-            #define USL_PRINT_FR4(s)
+            #define POINTS_PRINT(s)
+            #define POINTS_PRINTLN(s)
         #endif
 
-        #ifdef DEBUG_OBJ_MAP
-            #define OBJ_MAP_PRINT(s)      Serial.print(s);
-            #define OBJ_MAP_PRINTLN(s)    Serial.println(s);
-            #define OBJ_MAP_PRINT_FR4(s)  s.printTo(Serial);
+        #ifdef DEBUG_SCAN
+            #define SCAN_PRINT(s)      Serial.print(s);
+            #define SCAN_PRINTLN(s)    Serial.println(s);
+            #define SCAN_PRINT_FR4(s)  s.printTo(Serial);
         #else
-            #define OBJ_MAP_PRINT(s)
-            #define OBJ_MAP_PRINTLN(s)
-            #define OBJ_MAP_PRINT_FR4(s)
+            #define SCAN_PRINT(s)
+            #define SCAN_PRINTLN(s)
+            #define SCAN_PRINT_FR4(s)
         #endif
         #ifdef _DEBUG
             #define RANSAC_PRINT(s)      std::cout << s;
@@ -203,5 +242,14 @@
         #else
             #define AP_PRINT(s)
             #define AP_PRINTLN(s)
+        #endif
+
+        
+        #ifdef DEBUG_PATHFINDER
+            #define PATH_PRINT(s)      Serial.print(s);
+            #define PATH_PRINTLN(s)    Serial.println(s);
+        #else
+            #define PATH_PRINT(s)
+            #define PATH_PRINTLN(s)
         #endif
 #endif

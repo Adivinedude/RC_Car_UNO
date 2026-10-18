@@ -1,4 +1,4 @@
-#include "..\config.h"
+#include "../config.h"
 #include "Command_Handler.h"
 #include "Calibrated_Drive.h"
 #include "Serial_Handler.h"
@@ -23,6 +23,16 @@ uint8_t           cCommand_Handler::p_registry_count = 0;
 
 void cCommand_Handler::push( s_command_struct s )
 {
+    CMD_PRINT( F( "CH PUSH cmd: 0x" ) );
+    CMD_PRINTX( s.cmd, HEX );
+    CMD_PRINT( F( " source: 0x" ) );
+    CMD_PRINTX( s.source_id, HEX );
+    CMD_PRINT( F( " payload: 0x" ) );
+    CMD_PRINTHEX( s.raw_payload[0] );
+    CMD_PRINTHEX( s.raw_payload[1] );
+    CMD_PRINTLN( F( "" ) );
+
+
     // --- ROUTE GROUP 1: High-Priority Immediate Jogs (Distance == 0) ---
     if (s.cmd < DRIVE_EOL && s.drive.distance == FPR_RAW(0))
     {
@@ -82,6 +92,8 @@ void cCommand_Handler::push( s_command_struct s )
     switch( s.cmd )
     {
         case DRIVE_PAUSE:
+            CMD_PRINTLN( F( "CH PAUSE" ) );
+
             if( p_state & CH_PAUSE ) {
                 cCalibrated_Drive::cmd( DRIVE_RESUME );
             } else {
@@ -92,6 +104,7 @@ void cCommand_Handler::push( s_command_struct s )
             break;
 
         case DRIVE_STOP:
+            CMD_PRINTLN( F( "CH STOP" ) );
             p_fifo.clear(); 
             cCalibrated_Drive::cmd( DRIVE_STOP );
             if (s.source_id == SRC_SERIAL) cSerial_Handler::send_ok();
@@ -99,6 +112,7 @@ void cCommand_Handler::push( s_command_struct s )
 
         default:
             // Stash sequential path legs here safely
+            CMD_PRINTLN( F( "CH fifo appended" ) );
             p_fifo.push( s );        
     }
 }
@@ -167,6 +181,19 @@ uint32_t cCommand_Handler::loop()
         s_command_struct s;
         if( p_fifo.pop( s ) )
         {
+            CMD_PRINT( F( "CH pop cmd: 0x" ) );
+            CMD_PRINTX( s.cmd, HEX );
+            // CMD_PRINT( F( " source: 0x" ) );
+            // CMD_PRINTX( s.source_id, HEX );
+            // CMD_PRINT( F( " payload: 0x" ) );
+            // CMD_PRINTHEX( s.raw_payload[0] );
+            // CMD_PRINTHEX( s.raw_payload[1] );
+            // CMD_PRINTLN( F( "" ) );
+            CMD_PRINT( F( "\n  dist: " ) );
+            CMD_PRINT_FR4(s.drive.distance);
+            CMD_PRINT( F( "\n  speed: " ) );
+            CMD_PRINT_FR4(s.drive.speed);
+            CMD_PRINTLN( F( "" ) );
             cCalibrated_Drive::cmd( s.cmd, s.drive.distance, s.drive.speed );
             if (s.source_id == SRC_SERIAL) cSerial_Handler::send_ok();
         }

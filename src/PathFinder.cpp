@@ -1,4 +1,5 @@
 #include "PathFinder.h"
+#include "../config.h"
 #include "LocationTracker.h"
 #include "RayCaster.h"
 #include "Calibrated_Drive.h"
@@ -18,6 +19,7 @@ cPathFinder::~cPathFinder() {}
 
 void cPathFinder::setup()
 {
+    PATH_PRINTLN( F( "cPathFinder::setup" ) );
     p_state      = 0;
     p_wp_index   = 0;
     p_path_found = false;
@@ -28,11 +30,15 @@ void cPathFinder::startSearch(int16_t target_x, int16_t target_y)
 {
     if (p_state == STATE_IDLE)
     {
+        PATH_PRINTLN( F( "Path start" ) );
         p_target_x   = target_x;
         p_target_y   = target_y;
         p_path_found = false;
         p_state      = STATE_INIT_SEARCH;
+        return;
     }
+    PATH_PRINTLN( F( "Path start : failed" ) );
+    return;
 }
 
 bool cPathFinder::working()
@@ -48,6 +54,11 @@ uint32_t cPathFinder::loop()
             return YIELD_TO_OTHER_TASK(WAYPOINT_POLLING_WAIT);
 
         case STATE_INIT_SEARCH:
+            PATH_PRINT( F( "Path 1: (" ) );
+            PATH_PRINT( (int32_t)cLocationTracker::getX() );
+            PATH_PRINT( F( ", " ) );
+            PATH_PRINT( (int32_t)cLocationTracker::getY() );
+            PATH_PRINTLN( F( ")" ) );
             p_wp_index     = 0;
             p_min_distance = FixedPointReal((int32_t)INT_MAX, true);
             p_path_found   = false;

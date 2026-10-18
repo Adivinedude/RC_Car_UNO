@@ -40,9 +40,13 @@ bool PollingScheduler::addTask(TaskFunction func, uint16_t worst_case_estimate_t
 void PollingScheduler::update_time() 
 {
     static uint16_t last_time       = 0;
-    uint16_t        now             = TCNT1; 
-    uint16_t        elapse_ticks    = now - last_time;
-                    last_time       = now;
+    uint16_t now, elapse_ticks;
+    ATOMIC_BLOCK(ATOMIC_RESTORESTATE) 
+    {
+        now = TCNT1; 
+    }
+    elapse_ticks    = now - last_time;
+    last_time       = now;
     time_ticks += elapse_ticks;    
 }
 
@@ -109,23 +113,22 @@ void PollingScheduler::loop(void) {
         }
 
         // Strategy B: Execute the task that has been waiting the longest to execute.
-        if( p_task[i].yielding ) 
+        // A yielding task is only eligible once its scheduled run time has arrived.
+        // The scheduler may delay it longer than requested, but never sooner.
+        if( p_task[i].yielding && time_expired ) 
         {
-            if( time_expired )
-            {
-                #ifndef POLLING_SCHEDULER_DISABLE_TASK_SKIPPING
-                    // If the duration of this task is more than the time till the next task needs to execute, skip it
-                    if( critical_task_pending && ( p_task[i].max_duration > earliest_deadline ) ) 
+            #ifndef POLLING_SCHEDULER_DISABLE_TASK_SKIPPING
+                // If the duration of this task is more than the time till the next task needs to execute, skip it
+                if( critical_task_pending && ( p_task[i].max_duration > earliest_deadline ) ) 
+                {
+                    // unless it excedes the maxium skip limit
+                    if( p_task[i].skipped_count < POLL_MAX_SKIPS )
                     {
-                        // unless it excedes the maxium skip limit
-                        if( p_task[i].skipped_count < POLL_MAX_SKIPS )
-                        {
-                            p_task[i].skipped_count++;
-                            continue;
-                        }
+                        p_task[i].skipped_count++;
+                        continue;
                     }
-                #endif
-            }
+                }
+            #endif
             
             // Calculate the total time this task has been waiting.
             uint32_t wait_time = time_ticks - p_task[i].last_executed;
@@ -159,22 +162,24 @@ void PollingScheduler::executeTask(size_t index) {
 
     uint16_t start_time, end_time, duration;
     uint32_t wait_ticks, late_ticks;
-    // Protecting the critical state-tracking mechanics from interrupt latency
-    // ATOMIC_BLOCK(ATOMIC_RESTORESTATE) 
-    // {
-        if( p_task[index].next_run > 0 && !p_task[index].yielding )
+    if( p_task[index].next_run > 0 && !p_task[index].yielding )
+    {
+        late_ticks = time_ticks - p_task[index].next_run;
+        if( late_ticks > p_task[index].max_late_to_exe )
         {
-            late_ticks = time_ticks - p_task[index].next_run;
-            if( late_ticks > p_task[index].max_late_to_exe )
-            {
-                p_task[index].max_late_to_exe = late_ticks;
-            }
+            p_task[index].max_late_to_exe = late_ticks;
         }
-        p_task[index].last_executed = time_ticks; 
+    }
+    p_task[index].last_executed = time_ticks;
+    ATOMIC_BLOCK(ATOMIC_RESTORESTATE) 
+    {
         start_time = TCNT1;
-        wait_ticks = p_task[index].func();
+    }
+    wait_ticks = p_task[index].func();
+    ATOMIC_BLOCK(ATOMIC_RESTORESTATE) 
+    {
         end_time   = TCNT1;
-    // }
+    }
 
     duration = end_time - start_time;
     if( duration > p_task[index].max_duration ) 
@@ -189,13 +194,16 @@ void PollingScheduler::executeTask(size_t index) {
     }
     update_time();
     p_task[index].skipped_count = 0;
-    if(wait_ticks == 0 || ( wait_ticks & 0x80000000 ) ) {
-        //  Set yielding flag bitwise
+    if(wait_ticks == 0) {
+        //  Yield immediately: leave next_run stale (in the past) so the task
+        //  is eligible to run again on the very next scheduler pass.
         p_task[index].yielding = true;  
     } else {
-        //  Clear yielding flag bitwise
-        p_task[index].yielding = false; 
+        //  Honor the requested delay even when the task is yielding. The
+        //  scheduler may delay a yielding task longer than requested, but it
+        //  must never run it sooner than the requested time.
         p_task[index].next_run  = time_ticks + ( wait_ticks & 0x7FFFFFFF );
+        p_task[index].yielding  = ( wait_ticks & 0x80000000 ) != 0;
     }
 }
 

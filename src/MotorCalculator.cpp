@@ -1,5 +1,5 @@
 #include "MotorCalculator.h"
-
+#include "../config.h"
 #include "TB6612.h"
 #include "useful_functions.h"
 #include "Calibration_Data.h"
@@ -196,10 +196,11 @@ uint32_t cMotorCalculator::process_calculations(    const   uint32_t            
             DRIVE_PRINTLN( F("") );
             
             // Process distance request and protect from divide by zero.
+            
             if( distance != 0 && speed > 0 )
             {
                 // 1 second = 2,000,000 scheduler ticks (0.5us base).
-                duration = (uint32_t)( ( distance * 2000000 ) / speed );
+                duration = (uint32_t)( ((int64_t)distance.getRaw() * 2000000LL) / speed.getRaw() );
                 start_time = ticks;
                 
                 DRIVE_PRINT( F( "duration ticks:" ) );
@@ -211,8 +212,10 @@ uint32_t cMotorCalculator::process_calculations(    const   uint32_t            
                 duration = 0;
                 start_time = 0;
             }
+            state++;
             return 0;   // YIELD to other task
         case 8:
+            DRIVE_PRINTLN( F( "CD state: 8" ) );
             // give each pwm_target the proper sign (+/-) based on the new request
             switch( command )
             {
@@ -233,6 +236,7 @@ uint32_t cMotorCalculator::process_calculations(    const   uint32_t            
             return 0;   // YIELD to other task
         #ifdef CAL_DRIVE_CMD_PRINT
             case 9: // Debug output
+                DRIVE_PRINTLN( F( "CD state: 9" ) );
                 DRIVE_PRINT( F( "CMD: " ) );
                 DRIVE_PRINTX( command, HEX );
                 DRIVE_PRINT( F( "  distance: " ) );

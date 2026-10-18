@@ -1,5 +1,6 @@
 #ifndef IR_HANDLER_H
 #define IR_HANDLER_H
+
     #include "FixedPointReal.h"
     #include "Command_Handler.h"
     #include "Fixed_fifo.h"
@@ -17,23 +18,27 @@
     class cIR_Handler
     {
         public:
-            cIR_Handler()=delete;
+            cIR_Handler() = delete;
 
-            static void setup();
+            static void     setup();
             static uint32_t loop();
-
+            static void     PinChangeInterrupt(); // Fixed minor typo in "Interrupt"
+            
         private:
-            static FixedPointReal    p_Speed;
-            static FixedPointReal    p_Distance;
-            static uint16_t            p_BCD;
-            static uint8_t             p_State;  
-            static uint32_t            p_ResetTimer;   
+            static FixedPointReal   p_Speed;
+            static FixedPointReal   p_Distance;
+            static uint16_t         p_BCD;
+            static uint8_t          p_State;  
+            static uint32_t         p_ResetTimer;   
 
-            // --- BARE-METAL TRANSITION TRACKERS ---
-            static uint32_t            p_LastEdgeTime;   // Stores time_ticks of last falling edge
-            static uint32_t            p_BitAccumulator;  // Collects streaming data bits
-            static uint8_t             p_BitCount;        // Track bit counter (0 to 32)
-            static bool                p_PinLastState;    // Keeps track of the last pin sample
+            // --- VOLATILE BARE-METAL TRANSITION TRACKERS ---
+            static volatile uint32_t p_LastEdgeTime;     // Shared with ISR
+            static volatile uint32_t p_BitAccumulator;   // Shared with ISR
+            static volatile uint8_t  p_BitCount;         // Shared with ISR
+            static volatile bool     p_process_command_packet; // Shared with ISR
+            static volatile uint32_t p_raw_ir_command;   // Shared with ISR
+            
+            static bool             p_PinLastState;     // Only if tracking both rising/falling
     };
 
 #endif

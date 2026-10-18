@@ -50,9 +50,11 @@ bool cRansac::startProcessing( )
 {
     if( p_state != 0 )
     {
+        RANSAC_PRINTLN( F( "Ransac start failed") );
         return false; 
     }
-    p_state = 1;
+     RANSAC_PRINTLN( F( "Ransac start") );
+   p_state = 1;
     return true;
 }
 
@@ -64,6 +66,7 @@ uint32_t cRansac::loop( )
             return YIELD_TO_OTHER_TASK( RANSAC_POLLING_WAIT );
 
         case 1: // prep for inital processing
+            RANSAC_PRINTLN( F( "Ransac 1") );
             p_end_of_process_tracker = -1;
             // mark all active points as unconsumed.
             for (p_iter_test_point = 0; p_iter_test_point < MAP_DATA_SIZE_POINT_LIST; ++p_iter_test_point)
@@ -72,6 +75,7 @@ uint32_t cRansac::loop( )
             }
             [[fallthrough]];
         case 2:
+            RANSAC_PRINTLN( F( "Ransac 2") );
             p_iter_object = 0;
             p_iter_test_point = 0;
             p_iter_seg_start = 0;
@@ -90,6 +94,7 @@ uint32_t cRansac::loop( )
             // 2. Check if the entire process is complete
             if (p_iter_object >= MAP_DATA_SIZE_OBJECT_LIST)
             {
+                RANSAC_PRINTLN( F( "Ransac 3 complete") );
                 p_state++;
                 return YIELD_TO_OTHER_TASK(0);
             }
@@ -136,6 +141,7 @@ uint32_t cRansac::loop( )
                 // 2) Measure how many points fall on this line
                 // 3) Track which line has the most points fall onto it.
                 // 4) Repeat for every combination of points.
+            RANSAC_PRINTLN( F( "Ransac 4") );
             p_iter_seg_start = 0;
             p_iter_seg_end = 1;
             p_iter_test_point = 0; 
@@ -160,6 +166,7 @@ uint32_t cRansac::loop( )
             // 2. Check if the entire process is complete
             if( p_iter_seg_start >= MAP_DATA_SIZE_POINT_LIST ) 
             {
+                RANSAC_PRINTLN( F( "Ransac 5 complete") );
                 p_state = 10;
                 return YIELD_TO_OTHER_TASK(0);
             }
@@ -240,7 +247,7 @@ uint32_t cRansac::loop( )
 
         case 10: // FINISHING ( Hypothesis evaluation and segment generation )
         {
-            RANSAC_PRINTLN( F( "RANSAC 4" ) );
+            RANSAC_PRINTLN( F( "Ransac 10") );
 
             if( p_max_inliers >= 2 ) 
             {

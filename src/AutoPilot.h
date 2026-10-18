@@ -69,6 +69,7 @@
             static FixedPointReal   p_safety_ping_distance;  // Latest raw background ping range (mm)
             static bool             p_brake_engaged;         // E-stop active; awaiting clear path
             static bool             p_safety_ping_pending;   // True while a background N_21 ping is in flight
+            static bool             p_travel_started;        // True once the drive has started for the current travel leg
     };
 
 #endif // AUTOPILOT_H

@@ -371,7 +371,7 @@ void cSerial_Handler::N_5( const uint16_t &D1, uint16_t &D2, const uint8_t &src)
 // Set the autopilot target location. D1 = x (mm), D2 = y (mm), D3 = optional speed (mm/sec).
 void cSerial_Handler::N_6( const uint16_t &D1, const uint16_t &D2, const uint16_t &D3 )
 {
-    FixedPointReal speed = ( D3 > 0 ) ? FixedPointReal( D3 ) : FixedPointReal( 0 );
+    FixedPointReal speed = ( D3 > 75 ) ? FixedPointReal( D3 ) : FixedPointReal( 75 );
     cAutoPilot::setTarget( (int16_t)D1, (int16_t)D2, speed );
 }
 

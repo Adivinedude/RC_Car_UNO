@@ -12,12 +12,17 @@ uint8_t     cUSScan::p_state = 0;
 void cUSScan::StartScan()
 {
     if( !working() )
+    {
+        SCAN_PRINTLN( F( "US Start scan" ) );
         p_state = 1;
+        return;
+    }
+    SCAN_PRINTLN( F( "US Start scan failed" ) );
 }
 
 bool cUSScan::working()
 {
-    return (p_state != 0 && cRansac::getState() );
+    return (p_state != 0 || cRansac::getState() != 0 );
 }
 
 uint32_t cUSScan::loop()
@@ -25,7 +30,7 @@ uint32_t cUSScan::loop()
     switch( p_state )
     {
         case 0: // idle
-            return YIELD_TO_OTHER_TASK(OBJ_MAPPER_POLLING_WAIT);
+            return YIELD_TO_OTHER_TASK(SCAN_POLLING_WAIT);
 
         case 1: // start scan
             p_scan_angle = 0; // reset to starting position
@@ -41,7 +46,7 @@ uint32_t cUSScan::loop()
             cSerial_Handler::N_5( 1, p_servo_angle, SRC_US_SCANNER );
             p_state++;
             
-            return YIELD_TO_OTHER_TASK(OBJ_MAPPER_SERVO_WAIT);
+            return YIELD_TO_OTHER_TASK(SCAN_SERVO_WAIT);
             
         case 2:
             if( p_scan_angle > 180 ) // Exits after the 180 measurement finishes
@@ -56,31 +61,31 @@ uint32_t cUSScan::loop()
             
         case 3:
             // Wait for command completion (ReportUSMeasurement handles transition back to state 2)
-            return YIELD_TO_OTHER_TASK(OBJ_MAPPER_SERVO_WAIT);
+            return YIELD_TO_OTHER_TASK(SCAN_SERVO_WAIT);
             
         case 4:
             // Send servo to center
             p_servo_angle = 90;
             cSerial_Handler::N_5( 1, p_servo_angle, SRC_US_SCANNER );
+            cRansac::startProcessing();
             p_state = 0; // Return idle state
             // start processing of the new data.
-            cRansac::startProcessing();
-            return YIELD_TO_OTHER_TASK(OBJ_MAPPER_POLLING_WAIT);
+            return YIELD_TO_OTHER_TASK(SCAN_POLLING_WAIT);
             
         default:
             p_state = 0;
     }
-    return YIELD_TO_OTHER_TASK(OBJ_MAPPER_POLLING_WAIT);
+    return YIELD_TO_OTHER_TASK(SCAN_POLLING_WAIT);
 }
 
 void cUSScan::ReportUSMeasurement( FixedPointReal & d )
 {
     int16_t angle = (int16_t)(cLocationTracker::getTheta() + p_servo_angle);
-    OBJ_MAP_PRINT( F( " Report: " ) );
-    OBJ_MAP_PRINT( angle );
-    OBJ_MAP_PRINT( F( " : " ) );
-    OBJ_MAP_PRINT_FR4( d );
-    OBJ_MAP_PRINTLN( F( "" ) );
+    SCAN_PRINT( F( " Report: " ) );
+    SCAN_PRINT( angle );
+    SCAN_PRINT( F( " : " ) );
+    SCAN_PRINT_FR4( d );
+    SCAN_PRINTLN( F( "" ) );
     
     if( p_state == 3 )
     {
@@ -105,12 +110,12 @@ void cUSScan::ReportUSMeasurement( FixedPointReal & d )
         cMapData::point_list[iter].pos.x = (int16_t)( cLocationTracker::getX() + ( d * FixedPointReal::cos( angle ) ) );
         cMapData::point_list[iter].pos.y = (int16_t)( cLocationTracker::getY() + ( d * FixedPointReal::sin( angle ) ) );
         cMapData::point_list[iter].active = true; 
-        
-        OBJ_MAP_PRINT( iter );
-        OBJ_MAP_PRINT( F( ": X: " ) );
-        OBJ_MAP_PRINT( cMapData::point_list[iter].pos.x );
-        OBJ_MAP_PRINT( F( " Y: " ) );
-        OBJ_MAP_PRINTLN( cMapData::point_list[iter].pos.y );
+        POINTS_PRINT( F( "Scan Point " ) );
+        POINTS_PRINT( iter );
+        POINTS_PRINT( F( ": X: " ) );
+        POINTS_PRINT( cMapData::point_list[iter].pos.x );
+        POINTS_PRINT( F( " Y: " ) );
+        POINTS_PRINTLN( cMapData::point_list[iter].pos.y );
         break;
     }
 }
@@ -118,8 +123,8 @@ void cUSScan::ReportUSMeasurement( FixedPointReal & d )
 void cUSScan::startMeasurement( const uint16_t angle )
 {
     p_servo_angle = angle;
-    OBJ_MAP_PRINT( F( "startMeasurement: " ) );
-    OBJ_MAP_PRINT( p_servo_angle );
+    SCAN_PRINT( F( "startMeasurement: " ) );
+    SCAN_PRINT( p_servo_angle );
     cSerial_Handler::N_5( 1, p_servo_angle, SRC_US_SCANNER );
     cSerial_Handler::N_21( 2, SRC_US_SCANNER );
 }

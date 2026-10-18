@@ -30,12 +30,17 @@ uint32_t led_color = 0;
 #ifdef DEBUG_USING_SERIAL
     void serial_wait()
     {
-        for( ; Serial.availableForWrite() < 60; )
+        for( ; Serial.availableForWrite() < 10; )
         {
         }
     }
 #endif
 
+ISR(PCINT0_vect)
+{
+    cUltraSonic_Handler::PinChangeIntrrupt();
+    cIR_Handler::PinChangeInterrupt();
+}
 
 void setup() {
     TIMSK0 &= ~(1 << TOIE0);
@@ -84,7 +89,7 @@ void setup() {
         PollingScheduler::addTask( cUSScan::loop, 0 );
 
         // task 7
-        cRansac::Setup( 25 );
+        cRansac::Setup( RANSAC_MIN_DISTANCE );
         PollingScheduler::addTask( cRansac::loop, 0);
 
         // task 8 - Autopilot
