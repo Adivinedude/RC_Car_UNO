@@ -30,6 +30,10 @@
     #define ULTRASONIC_COOLOFF_PERIOD       120000  // 60ms     // minimum Time inbetween pings
     #define ULTRASONIC_OBSTACLE_DISTANCE    1000
 
+    // Braking fence / Active Steering Safety Monitor
+    #define BRAKING_FENCE_THRESHOLD_MM      300   // Brake if an obstacle is closer than this (mm)
+    #define BRAKING_FENCE_HYSTERESIS_MM     50    // Release brake only beyond threshold + hysteresis (mm)
+
     // Map Data
     #define MAP_DATA_SIZE_POINT_LIST      18      // Size of the scan point list
     #define MAP_DATA_SIZE_OBJECT_LIST     20      // Size of the object list

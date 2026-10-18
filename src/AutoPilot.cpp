@@ -14,7 +14,12 @@ int16_t             cAutoPilot::p_target_x      = 0;
 int16_t             cAutoPilot::p_target_y      = 0;
 FixedPointReal      cAutoPilot::p_target_speed  = 0;
 bool                cAutoPilot::p_target_set    = false;
-bool                cAutoPilot::p_los_blocked   = false;
+bool                cAutoPilot::p_los_blocked           = false;
+bool                cAutoPilot::p_braking_fence_armed   = false;
+int16_t             cAutoPilot::p_travel_heading        = 90;
+FixedPointReal      cAutoPilot::p_safety_ping_distance  = FPR_RAW(0);
+bool                cAutoPilot::p_brake_engaged         = false;
+bool                cAutoPilot::p_safety_ping_pending   = false;
 
 cAutoPilot::~cAutoPilot() {}
 
@@ -25,7 +30,12 @@ void cAutoPilot::setup()
     p_target_y      = 0;
     p_target_speed  = 0;
     p_target_set    = false;
-    p_los_blocked   = false;
+    p_los_blocked           = false;
+    p_braking_fence_armed   = false;
+    p_travel_heading        = 90;
+    p_safety_ping_distance  = FPR_RAW(0);
+    p_brake_engaged         = false;
+    p_safety_ping_pending   = false;
 }
 
 uint32_t cAutoPilot::loop()
@@ -162,8 +172,76 @@ uint32_t cAutoPilot::loop()
             break;
 
         case STATE_TRAVEL:
-            p_state = STATE_WAIT_FOR_ARRIVAL;
-            return YIELD_TO_OTHER_TASK(CAL_RAMP_CYCLE_TIME);
+            // Lock the servo onto the current travel vector and arm the background
+            // braking-fence safety monitor for the duration of physical travel.
+            {
+                FixedPointReal curr_x = cLocationTracker::getX();
+                FixedPointReal curr_y = cLocationTracker::getY();
+                FixedPointReal tgt_x(p_target_x);
+                FixedPointReal tgt_y(p_target_y);
+
+                FixedPointReal dx = tgt_x - curr_x;
+                FixedPointReal dy = tgt_y - curr_y;
+
+                int16_t heading = FixedPointReal::atan2(dy, dx);
+                if (heading < 0)   heading = 0;
+                if (heading > 180) heading = 180;
+
+                p_travel_heading = heading;
+                cSerial_Handler::N_5(1, (uint16_t&)p_travel_heading, SRC_AUTOPILOT);
+            }
+
+            p_braking_fence_armed = true;
+            p_brake_engaged       = false;
+            p_state = STATE_BRAKING;
+            return YIELD_TO_OTHER_TASK(0);
+
+        case STATE_BRAKING:
+            // Keep the servo locked onto the travel vector while physically moving.
+            cSerial_Handler::N_5(1, (uint16_t&)p_travel_heading, SRC_AUTOPILOT);
+
+            // Throttle background ultrasonic pings: only fire when the previous
+            // ping transaction has completed (cleared in reportObstacleCheckResult).
+            if (!p_safety_ping_pending)
+            {
+                cSerial_Handler::N_21(1, SRC_AUTOPILOT);
+                p_safety_ping_pending = true;
+                return YIELD_TO_OTHER_TASK(0);
+            }
+
+            if (p_brake_engaged)
+            {
+                // E-stop active: hold position and wait for the path to clear.
+                // Release only once the obstacle is beyond threshold + hysteresis.
+                if (p_safety_ping_distance > FPR_RAW(BRAKING_FENCE_THRESHOLD_MM + BRAKING_FENCE_HYSTERESIS_MM))
+                {
+                    p_brake_engaged = false;
+                    AP_PRINTLN(F("(AutoPilot) Braking fence cleared. Re-evaluating path to target."));
+                    p_state = STATE_ORIENT_SENSOR;
+                }
+                return YIELD_TO_OTHER_TASK(0);
+            }
+
+            // Not braking: trip the fence if an obstacle sits inside the threshold.
+            // Ignore a 0 mm reading (no valid measurement yet).
+            if (p_safety_ping_distance > FPR_RAW(0.0) &&
+                p_safety_ping_distance < FPR_RAW(BRAKING_FENCE_THRESHOLD_MM))
+            {
+                AP_PRINTLN(F("(AutoPilot) Braking fence tripped! Obstacle in travel path. Stopping."));
+                s_command_struct stop_pkt;
+                stop_pkt.cmd = DRIVE_STOP;
+                stop_pkt.source_id = SRC_AUTOPILOT;
+                cCommand_Handler::push(stop_pkt);
+                p_brake_engaged = true;
+                return YIELD_TO_OTHER_TASK(0);
+            }
+
+            // Leg complete: drive finished, hand off to the arrival check.
+            if (!cCalibrated_Drive::working())
+            {
+                p_state = STATE_WAIT_FOR_ARRIVAL;
+            }
+            return YIELD_TO_OTHER_TASK(0);
 
         case STATE_WAIT_FOR_ARRIVAL:
             // FIX 1: Replaced non-existent isMoving tracker with your drive task hook
@@ -239,11 +317,37 @@ void cAutoPilot::setTarget(int16_t x, int16_t y, FixedPointReal speed)
     p_state = STATE_ORIENT_SENSOR;
 }
 
-void cAutoPilot::reportObstacleCheckResult(bool blocked)
+void cAutoPilot::reportObstacleCheckResult(bool blocked, FixedPointReal distance)
 {
-    p_los_blocked = blocked;
+    p_los_blocked           = blocked;
+    p_safety_ping_distance  = distance;
+    p_safety_ping_pending   = false;
     if (p_state == STATE_WAIT_FOR_PING)
     {
         p_state = STATE_EVALUATE_LOS;
     }
+}
+
+void cAutoPilot::abort()
+{
+    // Reset the autopilot state machine.
+    p_state         = STATE_IDLE;
+    p_target_set    = false;
+    p_los_blocked   = false;
+
+    // Clear the braking-fence safety monitor so no stale brake or pending ping lingers.
+    p_braking_fence_armed   = false;
+    p_brake_engaged         = false;
+    p_safety_ping_pending   = false;
+
+    // Reset the path finder so it stops burning scheduler cycles on a stale search.
+    cPathFinder::setup();
+
+    // Leave cMapData (waypoints / nav points / objects) untouched.
+
+    // Immediate drive stop, sourced from the autopilot module.
+    s_command_struct stop_pkt;
+    stop_pkt.cmd       = DRIVE_STOP;
+    stop_pkt.source_id = SRC_AUTOPILOT;
+    cCommand_Handler::push(stop_pkt);
 }

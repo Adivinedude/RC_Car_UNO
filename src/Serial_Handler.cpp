@@ -189,6 +189,9 @@ uint32_t cSerial_Handler::loop()
                 case 6: // Set the autopilot target location. D1=x, D2=y, D3=optional speed.
                     N_6( D1, D2, D3 );  
                     break;
+                case 7: // Force the autopilot into idle state (abort).
+                    N_7();
+                    break;
                 case 21: // Check whether an obstacle is detected.
                     N_21( D1 );
                     break;
@@ -287,7 +290,7 @@ void cSerial_Handler::send_ok()
     send_message( F("_OK") );
 }
 // Select the motor to set the rotation direction and speed. Jog function ( distance = 0 ).
-void cSerial_Handler::N_1( uint16_t &D1, uint16_t &D2, uint16_t &D3 )
+void cSerial_Handler::N_1( const uint16_t &D1, const uint16_t &D2, const uint16_t &D3 )
 {
     s_command_struct s;
     s.source_id = SRC_SERIAL;
@@ -317,7 +320,7 @@ void cSerial_Handler::N_2()
 }
 
 // Set the direction and speed of the car.
-void cSerial_Handler::N_3( uint16_t &D1, uint16_t &D2 )
+void cSerial_Handler::N_3( const uint16_t &D1, const uint16_t &D2 )
 {
     if( D1 >= 1 && D1 <= 4 )
     {
@@ -334,7 +337,7 @@ void cSerial_Handler::N_3( uint16_t &D1, uint16_t &D2 )
 }
 
 // Set the speed of the left and right motors separately.
-void cSerial_Handler::N_4( uint16_t &D1, uint16_t &D2 )
+void cSerial_Handler::N_4( const uint16_t &D1, const uint16_t &D2 )
 {
     led_color = 0x010000FF;
     s_command_struct s;
@@ -366,10 +369,17 @@ void cSerial_Handler::N_5( const uint16_t &D1, uint16_t &D2, const uint8_t &src)
 }
 
 // Set the autopilot target location. D1 = x (mm), D2 = y (mm), D3 = optional speed (mm/sec).
-void cSerial_Handler::N_6( uint16_t &D1, uint16_t &D2, uint16_t &D3 )
+void cSerial_Handler::N_6( const uint16_t &D1, const uint16_t &D2, const uint16_t &D3 )
 {
     FixedPointReal speed = ( D3 > 0 ) ? FixedPointReal( D3 ) : FixedPointReal( 0 );
     cAutoPilot::setTarget( (int16_t)D1, (int16_t)D2, speed );
+}
+
+// Force the autopilot into the idle state (abort).
+void cSerial_Handler::N_7()
+{
+    cAutoPilot::abort();
+    cSerial_Handler::send_ok();
 }
 
 // Check whether an obstacle is detected.
@@ -384,7 +394,7 @@ void cSerial_Handler::N_21(const uint16_t &D1, const uint8_t & src)
 }
 
 // Make the car move in a certain direction at a certain speed
-void cSerial_Handler::N_102(uint16_t &D1, uint16_t &D2) 
+void cSerial_Handler::N_102( const uint16_t &D1, const uint16_t &D2 ) 
 {
     s_command_struct s;
     s.source_id = SRC_SERIAL;
@@ -417,7 +427,7 @@ void cSerial_Handler::N_102(uint16_t &D1, uint16_t &D2)
 }
 
 // Move the servo left or right by 45 degrees
-void cSerial_Handler::N_106( uint16_t &D1 ) {
+void cSerial_Handler::N_106( const uint16_t &D1 ) {
     if( D1 == 3 || D1 == 4 )
     {
         s_command_struct s;

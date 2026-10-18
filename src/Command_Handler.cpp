@@ -147,7 +147,8 @@ uint32_t cCommand_Handler::loop()
                 else if (p_registry[i].source_id == SRC_AUTOPILOT )
                 {
                     // Deduce presence if distance is below an arbitrary threshold
-                    cAutoPilot::reportObstacleCheckResult( cUltraSonic_Handler::measurement.distance < FPR_RAW(ULTRASONIC_OBSTACLE_DISTANCE) );
+                    cAutoPilot::reportObstacleCheckResult( cUltraSonic_Handler::measurement.distance < FPR_RAW(ULTRASONIC_OBSTACLE_DISTANCE),
+                                                           cUltraSonic_Handler::measurement.distance );
                 }
             }
 

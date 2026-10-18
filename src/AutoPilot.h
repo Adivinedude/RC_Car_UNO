@@ -27,7 +27,10 @@
             static int16_t getTargetY() { return p_target_y; }
 
             /* Callback for cCommand_Handler to report the result of CMD_ULTRASONIC_CHECK */
-            static void reportObstacleCheckResult(bool blocked);
+            static void reportObstacleCheckResult(bool blocked, FixedPointReal distance);
+
+            /* Force the autopilot into idle, stop the drive, and reset the path finder. */
+            static void abort();
 
         private:
             // Autopilot state machine states
@@ -47,6 +50,7 @@
                 STATE_SELECT_WAYPOINT,
                 STATE_WAIT_FOR_PATHFINDER,
                 STATE_TRAVEL,
+                STATE_BRAKING,          // Active steering safety / braking fence monitor
                 STATE_WAIT_FOR_ARRIVAL,
                 STATE_TARGET_REACHED,
                 STATE_ERROR
@@ -58,6 +62,13 @@
             static FixedPointReal   p_target_speed;     // requested travel speed
             static bool             p_target_set;       // true when a target has been assigned
             static bool             p_los_blocked;      // Tracks if the direct target line-of-sight is obstructed
+
+            // Active steering safety / braking fence
+            static bool             p_braking_fence_armed;   // Safety monitor armed during physical travel
+            static int16_t          p_travel_heading;        // Servo lock angle (degrees) for current travel vector
+            static FixedPointReal   p_safety_ping_distance;  // Latest raw background ping range (mm)
+            static bool             p_brake_engaged;         // E-stop active; awaiting clear path
+            static bool             p_safety_ping_pending;   // True while a background N_21 ping is in flight
     };
 
 #endif // AUTOPILOT_H

@@ -37,6 +37,7 @@
             // static const uint8_t TASK_YIELDING = (1 << 1); // 0x02
 
             static void begin(void);
+            // worst_case_estimate_ticks - is the initial value assocated with how long the task takes to execute.
             static bool addTask(TaskFunction func, uint16_t worst_case_estimate_ticks = 0 );
             static void update_time();
             static void loop(void);
