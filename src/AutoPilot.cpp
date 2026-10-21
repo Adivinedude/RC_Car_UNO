@@ -54,8 +54,8 @@ uint32_t cAutoPilot::loop()
                 FixedPointReal current_x = cLocationTracker::getX();
                 FixedPointReal current_y = cLocationTracker::getY();
                 
-                FixedPointReal target_x(p_target_x);
-                FixedPointReal target_y(p_target_y);
+                FixedPointReal target_x = FixedPointReal(p_target_x).toMeters();
+                FixedPointReal target_y = FixedPointReal(p_target_y).toMeters();
 
                 FixedPointReal dx = target_x - current_x;
                 FixedPointReal dy = target_y - current_y;
@@ -101,8 +101,8 @@ uint32_t cAutoPilot::loop()
             AP_PRINTLN(F("AP 5 Handing line-of-sight test to RayCaster"));
             {
                 cMapData::COORD origin;
-                origin.x = (int16_t)(cLocationTracker::getX());
-                origin.y = (int16_t)(cLocationTracker::getY());
+                origin.x = cLocationTracker::getX().toMM();
+                origin.y = cLocationTracker::getY().toMM();
 
                 cMapData::COORD target;
                 target.x = p_target_x;
@@ -198,8 +198,8 @@ uint32_t cAutoPilot::loop()
 
                 FixedPointReal curr_x = cLocationTracker::getX();
                 FixedPointReal curr_y = cLocationTracker::getY();
-                FixedPointReal tgt_x(p_target_x);
-                FixedPointReal tgt_y(p_target_y);
+                FixedPointReal tgt_x = FixedPointReal(p_target_x).toMeters();
+                FixedPointReal tgt_y = FixedPointReal(p_target_y).toMeters();
 
                 FixedPointReal dx = tgt_x - curr_x;
                 FixedPointReal dy = tgt_y - curr_y;
@@ -282,15 +282,18 @@ uint32_t cAutoPilot::loop()
             {
                 FixedPointReal curr_x = cLocationTracker::getX();
                 FixedPointReal curr_y = cLocationTracker::getY();
-                FixedPointReal tgt_x(p_target_x);
-                FixedPointReal tgt_y(p_target_y);
+                FixedPointReal tgt_x = FixedPointReal(p_target_x).toMeters();
+                FixedPointReal tgt_y = FixedPointReal(p_target_y).toMeters();
 
                 FixedPointReal dx = tgt_x - curr_x;
                 FixedPointReal dy = tgt_y - curr_y;
                 FixedPointReal dist_to_final = (dx * dx + dy * dy).sqrt();
 
                 // If within an acceptable arrival tolerance (e.g., 20mm), we are officially done
-                if (dist_to_final <= FPR_RAW(20.0))
+                AP_PRINT( F("AP 15 dist to goal: ") ); 
+                AP_PRINT_FPR(dist_to_final); 
+                AP_PRINTLN( F(" m") );                    
+                if (dist_to_final <= FPR_RAW(AUTOPILOT_ARRIVAL_TOLERANCE))
                 {
                     p_state = STATE_TARGET_REACHED;
                 }
@@ -328,7 +331,7 @@ uint32_t cAutoPilot::loop()
             break;
     }
 
-    return YIELD_TO_OTHER_TASK(0);
+    return YIELD_TO_OTHER_TASK(100000);
 }
 
 bool cAutoPilot::working()

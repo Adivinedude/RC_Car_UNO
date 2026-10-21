@@ -94,7 +94,7 @@ void cUSScan::ReportUSMeasurement( FixedPointReal & d )
         return;
     }
     // smallest measurment should be 40mm. a Zero represents a timeout condition.
-    if( d <= FPR_RAW(1.0) )
+    if( d <= FPR_RAW(0.001) )
     {
         return;
     }
@@ -107,8 +107,8 @@ void cUSScan::ReportUSMeasurement( FixedPointReal & d )
         }
         
         // calculate CORRD for the point that was measured
-        cMapData::point_list[iter].pos.x = (int16_t)( cLocationTracker::getX() + ( d * FixedPointReal::cos( angle ) ) );
-        cMapData::point_list[iter].pos.y = (int16_t)( cLocationTracker::getY() + ( d * FixedPointReal::sin( angle ) ) );
+        cMapData::point_list[iter].pos.x = ( cLocationTracker::getX() + ( d * FixedPointReal::cos( angle ) ) ).toMM();
+        cMapData::point_list[iter].pos.y = ( cLocationTracker::getY() + ( d * FixedPointReal::sin( angle ) ) ).toMM();
         cMapData::point_list[iter].active = true; 
         POINTS_PRINT( F( "Scan Point " ) );
         POINTS_PRINT( iter );

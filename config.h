@@ -19,7 +19,7 @@
     // Calibrated Drive settings
     #define CAL_RAMP_STEP 1                 // pwm ramp steps
     #define CAL_RAMP_CYCLE_TIME 1000        // pwm ramp interval
-    #define WHEEL_BASE_WIDTH_MM 130.0
+    #define WHEEL_BASE_WIDTH_MM 130.0       // (mm)
 
     // Servo Drive settings     // Left = 180, middle = 90, Right = 0;
     #define SERVO_INITIAL_POSITION 90
@@ -28,11 +28,11 @@
     #define ULTRASONIC_TRIGGER_HOLD         20      // 10us Time the trigger pin is held HIGH
     #define ULTRASONIC_ECHO_TIMEOUT         56000   // 28ms Maximium
     #define ULTRASONIC_COOLOFF_PERIOD       120000  // 60ms     // minimum Time inbetween pings
-    #define ULTRASONIC_OBSTACLE_DISTANCE    1000
+    #define ULTRASONIC_OBSTACLE_DISTANCE    1.000   // (m)
 
     // Braking fence / Active Steering Safety Monitor
-    #define BRAKING_FENCE_THRESHOLD_MM      100   // Brake if an obstacle is closer than this (mm)
-    #define BRAKING_FENCE_HYSTERESIS_MM     25    // Release brake only beyond threshold + hysteresis (mm)
+    #define BRAKING_FENCE_THRESHOLD_MM      0.100   // Brake if an obstacle is closer than this (m)
+    #define BRAKING_FENCE_HYSTERESIS_MM     0.025   // Release brake only beyond threshold + hysteresis (m)
 
     // Map Data
     #define MAP_DATA_SIZE_POINT_LIST      19      // Size of the scan point list
@@ -40,19 +40,20 @@
     #define MAP_DATA_SIZE_WAYPOINT_LIST   20      // Size of the waypoint list
 
     // Object Mapper
-    #define SCAN_SERVO_WAIT         2000000                  // 100ms wait time for servo to reach start position.
+    #define SCAN_SERVO_WAIT         200000                  // 100ms wait time for servo to reach start position.
     #define SCAN_POLLING_WAIT       ULTRASONIC_ECHO_TIMEOUT // measurement polling interval
 
     // Ransac algorthoum
     #define RANSAC_POLLING_WAIT     100       // 100ms inbetween polling
-    #define RANSAC_MIN_DISTANCE     200      // 50mm max distance between two points to be considered a line segment  
+    #define RANSAC_MIN_DISTANCE     200      // Max distance between two points to be considered a line segment (mm) 
 
     // Waypoint Generator
     #define WAYPOINT_POLLING_WAIT   10000   // IDLE time wait.
-    #define WAYPOINT_SAFE_DISTANCE  91      // Minimum distance to set waypoint away from ends of objects.
+    #define WAYPOINT_SAFE_DISTANCE  0.091   // Minimum distance to set waypoint away from ends of objects (m)
 
-    #define AUTOPILOT_POLLING_WAIT  10000   // IDLE time wait
-
+    #define AUTOPILOT_POLLING_WAIT          10000   // IDLE time wait
+    #define AUTOPILOT_ARRIVAL_TOLERANCE     0.020   // (m)
+    #define AUTOPILOT_SCAN_RANGE            1.000   // (m)
     // Enable/Disable Serial debugging
     #define DEBUG_THIS_APP
 
@@ -69,7 +70,7 @@
 
         // #define RANDOM_IR_INPUT      // Generate random valid IR inputs for load testing.
 
-        #define PROFILER 30             // Print average time for main loop to serial
+        // #define PROFILER 30             // Print average time for main loop to serial
 
         #define CAL_DRIVE_CMD_PRINT  // Print Calibrated_Drive debug information
 
@@ -235,21 +236,31 @@ inline void printHex32(uint32_t value)
             #ifdef _DEBUG
                 #define AP_PRINT(s)      std::cout << s;
                 #define AP_PRINTLN(s)    std::cout << s << std::endl;
+                #define AP_PRINT_FPR(s)  std::cout << s;
+
             #else
                 #define AP_PRINT(s)      Serial.print(s);
                 #define AP_PRINTLN(s)    Serial.println(s);
+                #define AP_PRINT_FPR(s)  s.printTo(Serial);
+
             #endif
         #else
             #define AP_PRINT(s)
             #define AP_PRINTLN(s)
+            #define AP_PRINT_FPR(s)
         #endif
 
         
         #ifdef DEBUG_PATHFINDER
             #define PATH_PRINT(s)      Serial.print(s);
             #define PATH_PRINTLN(s)    Serial.println(s);
+            #define PATH_PRINT_FPR(s)  s.printTo(Serial);
+            #define PATH_PRINT_COORD(s) Serial.print(F("("));Serial.print(s.x);Serial.print(F(" ,"));Serial.print(s.y);Serial.print(F(")"));
+
         #else
             #define PATH_PRINT(s)
             #define PATH_PRINTLN(s)
+            #define PATH_PRINT_FPR(s)
+            #define PATH_PRINT_COORD(s)
         #endif
 #endif

@@ -1,4 +1,5 @@
 #include "WaypointGenerator.h"
+#include "../config.h"
 
 // Static member definitions
 uint8_t cWaypointGenerator::p_state         = 0;
@@ -9,6 +10,7 @@ cWaypointGenerator::~cWaypointGenerator() {}
 
 void cWaypointGenerator::setup()
 {
+    PATH_PRINTLN( F( "cWaypointGen::setup" ) );
     p_state         = 0;
     p_object_index  = 0;
     p_write_index   = 0;
@@ -16,6 +18,8 @@ void cWaypointGenerator::setup()
 
 void cWaypointGenerator::startProcessing()
 {
+    PATH_PRINTLN( F( "waypoint start" ) );
+
     if( p_state == 0 )
     {
         p_state = 1;
@@ -37,6 +41,7 @@ uint32_t cWaypointGenerator::loop()
         case 2: // process objects one at a time, yielding between each
             if (p_object_index >= MAP_DATA_SIZE_OBJECT_LIST)
             {
+                PATH_PRINTLN( F( "waypoint loop complete" ) );
                 p_state = 0; // pass complete, return to idle
                 return YIELD_TO_OTHER_TASK(0);
             }
@@ -51,8 +56,8 @@ uint32_t cWaypointGenerator::loop()
                 int16_t dy = end.y - begin.y;
 
                 // Compute segment length using fixed-point math
-                FixedPointReal dx_fpr(dx);
-                FixedPointReal dy_fpr(dy);
+                FixedPointReal dx_fpr = FixedPointReal(dx).toMeters();
+                FixedPointReal dy_fpr = FixedPointReal(dy).toMeters();
                 FixedPointReal length = (dx_fpr * dx_fpr + dy_fpr * dy_fpr).sqrt();
 
                 if (length > FPR_RAW(0))
@@ -60,8 +65,8 @@ uint32_t cWaypointGenerator::loop()
                     FixedPointReal safe_dist = FPR_RAW(WAYPOINT_SAFE_DISTANCE);
                     FixedPointReal scale     = safe_dist / length;
 
-                    int16_t ext_x = (int16_t)(dx_fpr * scale);
-                    int16_t ext_y = (int16_t)(dy_fpr * scale);
+                    int16_t ext_x = (dx_fpr * scale).toMM();
+                    int16_t ext_y = (dy_fpr * scale).toMM();
 
                     int16_t target_wp1_x = begin.x - ext_x;
                     int16_t target_wp1_y = begin.y - ext_y;
@@ -83,6 +88,12 @@ uint32_t cWaypointGenerator::loop()
                             {
                                 cMapData::waypoint_list[slot].pos.x = target_wp1_x;
                                 cMapData::waypoint_list[slot].pos.y = target_wp1_y;
+                                PATH_PRINT( F( "waypoint " ) );
+                                PATH_PRINT( slot );
+                                PATH_PRINT( F( " moved " ) );
+                                PATH_PRINT_COORD( cMapData::waypoint_list[slot].pos );
+                                PATH_PRINTLN( F( "" ) );
+                                
                                 cMapData::waypoint_list[slot].consumed = false; // reset for path re-evaluation
                                 match_count++;
                             }
@@ -90,6 +101,13 @@ uint32_t cWaypointGenerator::loop()
                             {
                                 cMapData::waypoint_list[slot].pos.x = target_wp2_x;
                                 cMapData::waypoint_list[slot].pos.y = target_wp2_y;
+
+                                PATH_PRINT( F( "waypoint " ) );
+                                PATH_PRINT( slot );
+                                PATH_PRINT( F( " moved " ) );
+                                PATH_PRINT_COORD( cMapData::waypoint_list[slot].pos );
+                                PATH_PRINTLN( F( "" ) );
+
                                 cMapData::waypoint_list[slot].consumed = false;
                                 match_count++;
                                 found_existing = true;
@@ -136,6 +154,13 @@ uint8_t cWaypointGenerator::addWaypoint(int16_t x, int16_t y, OBJECT_LIST_ITERAT
             cMapData::waypoint_list[slot].has_parent    = true;
             cMapData::waypoint_list[slot].active        = true;
             cMapData::waypoint_list[slot].consumed      = false;
+
+            PATH_PRINT( F( "waypoint " ) );
+            PATH_PRINT( slot );
+            PATH_PRINT( F( " NEW " ) );
+            PATH_PRINT_COORD( cMapData::waypoint_list[slot].pos );
+            PATH_PRINTLN( F( "" ) );
+
             return (slot + 1) % MAP_DATA_SIZE_WAYPOINT_LIST;
         }
 
@@ -148,6 +173,12 @@ uint8_t cWaypointGenerator::addWaypoint(int16_t x, int16_t y, OBJECT_LIST_ITERAT
             cMapData::waypoint_list[slot].has_parent    = true;
             cMapData::waypoint_list[slot].active        = true;
             cMapData::waypoint_list[slot].consumed      = false;
+            PATH_PRINT( F( "waypoint " ) );
+            PATH_PRINT( slot );
+            PATH_PRINT( F( " USED " ) );
+            PATH_PRINT_COORD( cMapData::waypoint_list[slot].pos );
+            PATH_PRINTLN( F( "" ) );
+
             return (slot + 1) % MAP_DATA_SIZE_WAYPOINT_LIST;
         }
     }

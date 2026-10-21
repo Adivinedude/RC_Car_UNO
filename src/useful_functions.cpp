@@ -117,14 +117,25 @@ FixedPointReal interpolateUniformTable(FixedPointReal input,
 
 void myatoi( uint16_t & rt, unsigned char* s )
 {
+    bool negative = false;
     rt = 0;
     if( s )
     {
+        switch( *s )
+        {
+            case '-':
+                negative = true;
+                [[fallthrough]];
+            case '+':
+                s++;
+        }
         do{
             if( *s >= '0' && *s <= '9')
             {
                 rt = rt * 10 + (*s) - '0';
             } else {
+                if( negative )
+                    rt *= -1;
                 return;
             }
 	    s++;

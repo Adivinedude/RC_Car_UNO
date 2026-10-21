@@ -110,7 +110,9 @@ void cLocationTracker::update_position( const   uint32_t    ticks,
                 new_theta = (int32_t)p_theta + (int16_t)delta_deg;
                 while (new_theta >= 360) new_theta -= 360;
                 while (new_theta < 0)    new_theta += 360;
-                p_theta = (int16_t)new_theta;
+                //ToDo: Replace theta patch with with proper tracking
+                // p_theta = (int16_t)new_theta;
+                // end of theta patch
             } 
             update_position_state++;
             break;
@@ -123,7 +125,7 @@ void cLocationTracker::update_position( const   uint32_t    ticks,
                                     move_y;
 
                 avg_speed     = (left_speed + right_speed) / 2;
-                distance_step = avg_speed * dt;
+                distance_step = (avg_speed * dt).toMeters();
 
                 move_x = distance_step * FixedPointReal::cos(p_theta);
                 move_y = distance_step * FixedPointReal::sin(p_theta);

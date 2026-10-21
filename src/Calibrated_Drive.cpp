@@ -32,6 +32,16 @@ void cCalibrated_Drive::cmd( uint8_t command, FixedPointReal distance, FixedPoin
     p_distance = distance;
     p_speed = speed;
     p_state = 0;    // Launch the state machine
+    //ToDo: Replace theta patch with with proper tracking
+    switch( command )
+    {
+        case DRIVE_LEFT_SPIN:
+            cLocationTracker::setTheta( cLocationTracker::getTheta() + (int16_t)distance );
+            break;
+        case DRIVE_RIGHT_SPIN:
+            cLocationTracker::setTheta( cLocationTracker::getTheta() - (int16_t)distance );
+    }
+    // end of theta patch
 }
 
 uint32_t cCalibrated_Drive::loop()

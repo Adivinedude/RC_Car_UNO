@@ -11,6 +11,7 @@ bool                cPathFinder::p_path_found  = false;
 int16_t             cPathFinder::p_target_x    = 0;
 int16_t             cPathFinder::p_target_y    = 0;
 s_command_struct    cPathFinder::p_prebuilt_pkt;
+uint8_t             cPathFinder::p_best_node_index = -1;
 
 FixedPointReal   cPathFinder::p_min_distance;
 cMapData::COORD  cPathFinder::p_best_node = {0, 0};
@@ -55,9 +56,9 @@ uint32_t cPathFinder::loop()
 
         case STATE_INIT_SEARCH:
             PATH_PRINT( F( "Path 1: (" ) );
-            PATH_PRINT( (int32_t)cLocationTracker::getX() );
+            PATH_PRINT_FPR( (int32_t)cLocationTracker::getX() );
             PATH_PRINT( F( ", " ) );
-            PATH_PRINT( (int32_t)cLocationTracker::getY() );
+            PATH_PRINT_FPR( (int32_t)cLocationTracker::getY() );
             PATH_PRINTLN( F( ")" ) );
             p_wp_index     = 0;
             p_min_distance = FixedPointReal((int32_t)INT_MAX, true);
@@ -69,8 +70,8 @@ uint32_t cPathFinder::loop()
             {
                 FixedPointReal r_x = cLocationTracker::getX();
                 FixedPointReal r_y = cLocationTracker::getY();
-                FixedPointReal t_x(p_target_x);
-                FixedPointReal t_y(p_target_y);
+                FixedPointReal t_x = FixedPointReal(p_target_x).toMeters();
+                FixedPointReal t_y = FixedPointReal(p_target_y).toMeters();
 
                 FixedPointReal dx = t_x - r_x;
                 FixedPointReal dy = t_y - r_y;
@@ -79,12 +80,12 @@ uint32_t cPathFinder::loop()
                 if (total_dist > FPR_RAW(0))
                 {
                     // Truncate to maximum physical reach of the sensor array
-                    FixedPointReal scan_limit = FPR_RAW(WAYPOINT_SAFE_DISTANCE * 4); 
+                    FixedPointReal scan_limit = FPR_RAW(AUTOPILOT_SCAN_RANGE);
                     FixedPointReal proj_dist = (total_dist > scan_limit) ? scan_limit : total_dist;
                     FixedPointReal scale = proj_dist / total_dist;
 
-                    int16_t nav_x = (int16_t)((r_x.getRaw() + (dx * scale).getRaw()) >> 14);
-                    int16_t nav_y = (int16_t)((r_y.getRaw() + (dy * scale).getRaw()) >> 14);
+                    int16_t nav_x = ( r_x + ( dx * scale ) ).toMM();
+                    int16_t nav_y = ( r_y + ( dy * scale ) ).toMM();
 
                     // Re-route path parallel to obstacles if raycaster flags a baseline intersection
                     for (uint8_t j = 0; j < MAP_DATA_SIZE_OBJECT_LIST; ++j)
@@ -106,10 +107,17 @@ uint32_t cPathFinder::loop()
 
                     if (target_slot != 0xFF)
                     {
+
                         cMapData::waypoint_list[target_slot].pos.x         = nav_x;
                         cMapData::waypoint_list[target_slot].pos.y         = nav_y;
                         cMapData::waypoint_list[target_slot].active        = true;
                         cMapData::waypoint_list[target_slot].is_nav_point = true;  // Clean intent flag
+                        PATH_PRINT( F( "waypoint " ) );
+                        PATH_PRINT( target_slot );
+                        PATH_PRINT( F( " NAV " ) );
+                        PATH_PRINT_COORD( cMapData::waypoint_list[target_slot].pos );
+                        PATH_PRINTLN( F( "" ) );
+
                         cMapData::waypoint_list[target_slot].has_parent   = false;
                         cMapData::waypoint_list[target_slot].consumed     = false;
                     }
@@ -130,8 +138,8 @@ uint32_t cPathFinder::loop()
                !cMapData::waypoint_list[p_wp_index].consumed)
             {
                 cMapData::COORD robot_origin;
-                robot_origin.x = (int16_t)(cLocationTracker::getX().getRaw() >> 14);
-                robot_origin.y = (int16_t)(cLocationTracker::getY().getRaw() >> 14);
+                robot_origin.x = cLocationTracker::getX().toMM();
+                robot_origin.y = cLocationTracker::getY().toMM();
 
                 cRayCaster::requestIntersectionCheck(robot_origin, cMapData::waypoint_list[p_wp_index].pos);
                 p_state = STATE_WAIT_FOR_RAYCAST;
@@ -149,10 +157,10 @@ uint32_t cPathFinder::loop()
 
             if (!cRayCaster::isBlocked())
             {
-                FixedPointReal wp_x(cMapData::waypoint_list[p_wp_index].pos.x);
-                FixedPointReal wp_y(cMapData::waypoint_list[p_wp_index].pos.y);
-                FixedPointReal tgt_x(p_target_x);
-                FixedPointReal tgt_y(p_target_y);
+                FixedPointReal wp_x = FixedPointReal(cMapData::waypoint_list[p_wp_index].pos.x).toMeters();
+                FixedPointReal wp_y = FixedPointReal(cMapData::waypoint_list[p_wp_index].pos.y).toMeters();
+                FixedPointReal tgt_x = FixedPointReal(p_target_x).toMeters();
+                FixedPointReal tgt_y = FixedPointReal(p_target_y).toMeters();
 
                 // Compute Cartesian straight-line trajectory distance from candidate to milestone goal
                 FixedPointReal dx = tgt_x - wp_x;
@@ -165,6 +173,7 @@ uint32_t cPathFinder::loop()
                     p_min_distance = current_distance;
                     p_best_node    = cMapData::waypoint_list[p_wp_index].pos;
                     p_path_found   = true;
+                    p_best_node_index = p_wp_index;
                 }
             }
             else 
@@ -173,6 +182,12 @@ uint32_t cPathFinder::loop()
                 // Clear and prune colliding navigational look-ahead nodes instantly
                 if (cMapData::waypoint_list[p_wp_index].is_nav_point)
                 {
+                    PATH_PRINT( F( "waypoint " ) );
+                    PATH_PRINT( p_wp_index );
+                    PATH_PRINT( F( " DELETE " ) );
+                    PATH_PRINT_COORD( cMapData::waypoint_list[p_wp_index].pos );
+                    PATH_PRINTLN( F( "" ) );
+
                     cMapData::waypoint_list[p_wp_index].active       = false;
                     cMapData::waypoint_list[p_wp_index].is_nav_point = false;
                     cMapData::waypoint_list[p_wp_index].flag_bits    = 0;
@@ -188,9 +203,14 @@ uint32_t cPathFinder::loop()
             {
                 FixedPointReal r_x = cLocationTracker::getX();
                 FixedPointReal r_y = cLocationTracker::getY();
-                FixedPointReal b_x(p_best_node.x);
-                FixedPointReal b_y(p_best_node.y);
-
+                FixedPointReal b_x = FixedPointReal(p_best_node.x).toMeters();
+                FixedPointReal b_y = FixedPointReal(p_best_node.y).toMeters();
+                PATH_PRINT( F( "Best Node: " ) );
+                PATH_PRINT( p_best_node_index );
+                PATH_PRINT( F( " " ) );
+                PATH_PRINT_COORD( cMapData::waypoint_list[p_best_node_index].pos )
+                PATH_PRINTLN( F( "" ) );
+                
                 FixedPointReal delta_x = b_x - r_x;
                 FixedPointReal delta_y = b_y - r_y;
                 FixedPointReal travel_distance = (delta_x * delta_x + delta_y * delta_y).sqrt();
@@ -208,15 +228,19 @@ uint32_t cPathFinder::loop()
                     p_prebuilt_pkt.cmd = (steering_adjustment > 0) ? DRIVE_LEFT_SPIN : DRIVE_RIGHT_SPIN;
                     p_prebuilt_pkt.drive.distance = FixedPointReal((int32_t)abs(steering_adjustment)); 
                 }
-                else if (travel_distance > FPR_RAW(200.0) && cCalibrated_Drive::working())
-                {
-                    p_prebuilt_pkt.cmd = DRIVE_LEFT_FOWARD; 
-                    p_prebuilt_pkt.drive.distance = travel_distance; 
-                }
+                //ToDo: Replace theta patch with with proper tracking
+                //      Calibrated Drive has been patched to use the requested angle as the change in heading.
+                //      but only with spin, not with turning
+                // else if (travel_distance > FPR_RAW(200.0) && cCalibrated_Drive::working())
+                // {
+                //     p_prebuilt_pkt.cmd = DRIVE_LEFT_FOWARD; 
+                //     p_prebuilt_pkt.drive.distance = travel_distance; 
+                // }
+                // end of theta patch
                 else
                 {
                     p_prebuilt_pkt.cmd = DRIVE_FORWARD;
-                    p_prebuilt_pkt.drive.distance = travel_distance; 
+                    p_prebuilt_pkt.drive.distance = travel_distance.toMM(); 
                 }
             }
             p_state = STATE_IDLE;

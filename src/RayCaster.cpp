@@ -59,10 +59,10 @@ uint32_t cRayCaster::loop()
 
                 // Fire vector intersection math using native Q14 scaling properties
                 if (testSegmentIntersection(
-                        FixedPointReal(p_ray_start.x), FixedPointReal(p_ray_start.y),
-                        FixedPointReal(p_ray_end.x),   FixedPointReal(p_ray_end.y),
-                        FixedPointReal(obj_begin.x),   FixedPointReal(obj_begin.y),
-                        FixedPointReal(obj_end.x),     FixedPointReal(obj_end.y)))
+                        FixedPointReal(p_ray_start.x).toMeters(), FixedPointReal(p_ray_start.y).toMeters(),
+                        FixedPointReal(p_ray_end.x).toMeters(),   FixedPointReal(p_ray_end.y).toMeters(),
+                        FixedPointReal(obj_begin.x).toMeters(),   FixedPointReal(obj_begin.y).toMeters(),
+                        FixedPointReal(obj_end.x).toMeters(),     FixedPointReal(obj_end.y).toMeters()))
                 {
                     p_is_blocked = true;
                     p_state = 0; // Collision identified, break out early

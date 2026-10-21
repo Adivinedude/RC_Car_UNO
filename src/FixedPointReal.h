@@ -90,6 +90,20 @@
         static int16_t atan2(const FixedPointReal& dy, const FixedPointReal& dx);
         
         size_t printTo(Print& p) const;
+
+        // --- Unit conversion helpers: millimetres (Tier A/C) <-> metres (Tier B) ---
+        static constexpr FixedPointReal fromMM( int32_t mm )   // mm -> m
+        {
+            return FixedPointReal( (int32_t)( ( (int64_t)mm * 16384 + 500 ) / 1000 ), true );
+        }
+        int32_t toMM() const                                   // m -> mm (rounded)
+        {
+            return (int32_t)( ( ( (int64_t)_value * 1000 ) + 8192 ) >> 14 );
+        }
+        FixedPointReal toMeters() const                        // mm -> m (existing value)
+        {
+            return FixedPointReal( (int32_t)( ( (int64_t)_value + 500 ) / 1000 ), true );
+        }
     };
 
     /**

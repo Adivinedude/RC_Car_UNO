@@ -48,6 +48,7 @@
             
             static FixedPointReal   p_min_distance; // Tracks the closest Cartesian distance found
             static cMapData::COORD  p_best_node;    // Winning coordinate tracking block
+            static uint8_t          p_best_node_index;
             static s_command_struct p_prebuilt_pkt; 
     };
 
