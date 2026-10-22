@@ -16,7 +16,7 @@
             static void     startProcessing();
             static uint32_t loop();
             static bool     working();
-
+            
         private:
             static uint8_t p_state;                             // state machine state
             static OBJECT_LIST_ITERATOR_TYPE p_object_index;    // which object in object_list we are processing

@@ -29,8 +29,9 @@ POINT_LIST_ITERATOR_TYPE    cRansac::p_end_of_process_tracker = 0;
 
 void cRansac::Setup( int16_t distance_threshold )
 {
-    RANSAC_PRINT( F( "RANSAC Setup: " ) );
-    RANSAC_PRINTLN( distance_threshold );
+    RANSAC_PRINT( F( "{RANSAC Setup: " ) );
+    RANSAC_PRINT( distance_threshold );
+    RANSAC_PRINTLN( F( "}" ) );
 
     p_sq_thresh =( int32_t )( distance_threshold ) * distance_threshold;
     p_state = 0; 
@@ -50,10 +51,10 @@ bool cRansac::startProcessing( )
 {
     if( p_state != 0 )
     {
-        RANSAC_PRINTLN( F( "Ransac start failed") );
+        RANSAC_PRINTLN( F( "{Ransac start failed}") );
         return false; 
     }
-     RANSAC_PRINTLN( F( "Ransac start") );
+     RANSAC_PRINTLN( F( "{Ransac start}") );
    p_state = 1;
     return true;
 }
@@ -66,7 +67,7 @@ uint32_t cRansac::loop( )
             return YIELD_TO_OTHER_TASK( RANSAC_POLLING_WAIT );
 
         case 1: // prep for inital processing
-            RANSAC_PRINTLN( F( "Ransac 1") );
+            RANSAC_PRINTLN( F( "{Ransac 1}") );
             p_end_of_process_tracker = -1;
             // mark all active points as unconsumed.
             for (p_iter_test_point = 0; p_iter_test_point < MAP_DATA_SIZE_POINT_LIST; ++p_iter_test_point)
@@ -75,7 +76,7 @@ uint32_t cRansac::loop( )
             }
             [[fallthrough]];
         case 2:
-            RANSAC_PRINTLN( F( "Ransac 2") );
+            RANSAC_PRINTLN( F( "{Ransac 2}") );
             p_iter_object = 0;
             p_iter_test_point = 0;
             p_iter_seg_start = 0;
@@ -94,7 +95,7 @@ uint32_t cRansac::loop( )
             // 2. Check if the entire process is complete
             if (p_iter_object >= MAP_DATA_SIZE_OBJECT_LIST)
             {
-                RANSAC_PRINTLN( F( "Ransac 3 complete") );
+                RANSAC_PRINTLN( F( "{Ransac 3 complete}") );
                 p_state++;
                 return YIELD_TO_OTHER_TASK(0);
             }
@@ -141,7 +142,7 @@ uint32_t cRansac::loop( )
                 // 2) Measure how many points fall on this line
                 // 3) Track which line has the most points fall onto it.
                 // 4) Repeat for every combination of points.
-            RANSAC_PRINTLN( F( "Ransac 4") );
+            RANSAC_PRINTLN( F( "{Ransac 4}") );
             p_iter_seg_start = 0;
             p_iter_seg_end = 1;
             p_iter_test_point = 0; 
@@ -166,7 +167,7 @@ uint32_t cRansac::loop( )
             // 2. Check if the entire process is complete
             if( p_iter_seg_start >= MAP_DATA_SIZE_POINT_LIST ) 
             {
-                RANSAC_PRINTLN( F( "Ransac 5 complete") );
+                RANSAC_PRINTLN( F( "{Ransac 5 complete}") );
                 p_state = 10;
                 return YIELD_TO_OTHER_TASK(0);
             }
@@ -247,7 +248,7 @@ uint32_t cRansac::loop( )
 
         case 10: // FINISHING ( Hypothesis evaluation and segment generation )
         {
-            RANSAC_PRINTLN( F( "Ransac 10") );
+            RANSAC_PRINTLN( F( "{Ransac 10}") );
 
             if( p_max_inliers >= 2 ) 
             {
@@ -270,7 +271,7 @@ uint32_t cRansac::loop( )
 
                     if( ( d_begin <= p_sq_thresh || d_end <= p_sq_thresh ) && isCollinear( obj, new_seg ) ) 
                     {
-                        RANSAC_PRINT( F( "merged: " ) );
+                        RANSAC_PRINT( F( "{merged: " ) );
                         RANSAC_PRINT_COORD(new_seg.begin);
                         RANSAC_PRINT(F(","));
                         RANSAC_PRINT_COORD(new_seg.end);
@@ -278,7 +279,7 @@ uint32_t cRansac::loop( )
                         RANSAC_PRINT_COORD(obj.begin);
                         RANSAC_PRINT(F(","));
                         RANSAC_PRINT_COORD(obj.end);
-                        RANSAC_PRINTLN(F(""));
+                        RANSAC_PRINTLN(F("}"));
                         obj = findMaxSpan( obj, new_seg );
                         merged = true;
                         break;
@@ -290,11 +291,11 @@ uint32_t cRansac::loop( )
                     for( OBJECT_LIST_ITERATOR_TYPE j = 0; j < MAP_DATA_SIZE_OBJECT_LIST; ++j ) 
                     {
                         if( !cMapData::object_list[j].active ) {
-                            RANSAC_PRINT( F( "new segment: " ) );
+                            RANSAC_PRINT( F( "{new segment: " ) );
                             RANSAC_PRINT_COORD( new_seg.begin );
                             RANSAC_PRINT( F( "," ) );
                             RANSAC_PRINT_COORD( new_seg.end );
-                            RANSAC_PRINTLN( F( "" ) );
+                            RANSAC_PRINTLN( F( "}" ) );
 
                             cMapData::object_list[j] = new_seg;
                             break;
@@ -325,8 +326,9 @@ uint32_t cRansac::loop( )
         }
         
         default:
-            RANSAC_PRINT( F("Error: invalid state ") );
-            RANSAC_PRINTLN( (int)p_state );
+            RANSAC_PRINT( F("{Error: invalid state ") );
+            RANSAC_PRINT( (int)p_state );
+            RANSAC_PRINTLN( F( "}" ) );
             p_state = 0;
             break;                       
     }

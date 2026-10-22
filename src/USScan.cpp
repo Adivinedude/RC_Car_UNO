@@ -84,7 +84,7 @@ void cUSScan::ReportUSMeasurement( FixedPointReal & d )
     SCAN_PRINT( F( " Report: " ) );
     SCAN_PRINT( angle );
     SCAN_PRINT( F( " : " ) );
-    SCAN_PRINT_FR4( d );
+    SCAN_PRINT( d.toMM() );
     SCAN_PRINTLN( F( "" ) );
     
     if( p_state == 3 )
@@ -110,12 +110,13 @@ void cUSScan::ReportUSMeasurement( FixedPointReal & d )
         cMapData::point_list[iter].pos.x = ( cLocationTracker::getX() + ( d * FixedPointReal::cos( angle ) ) ).toMM();
         cMapData::point_list[iter].pos.y = ( cLocationTracker::getY() + ( d * FixedPointReal::sin( angle ) ) ).toMM();
         cMapData::point_list[iter].active = true; 
-        POINTS_PRINT( F( "Scan Point " ) );
+        POINTS_PRINT( F( "{Scan Point " ) );
         POINTS_PRINT( iter );
         POINTS_PRINT( F( ": X: " ) );
         POINTS_PRINT( cMapData::point_list[iter].pos.x );
         POINTS_PRINT( F( " Y: " ) );
-        POINTS_PRINTLN( cMapData::point_list[iter].pos.y );
+        POINTS_PRINT( cMapData::point_list[iter].pos.y );
+        POINTS_PRINTLN("}");
         break;
     }
 }

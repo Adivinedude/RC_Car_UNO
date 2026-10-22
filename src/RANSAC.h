@@ -23,6 +23,30 @@ class cRansac {
 
         static uint32_t loop();
 
+        /* Calculates the squared Euclidean distance between two coordinates. 
+           Passed by const reference to avoid pulling copies onto the limited AVR stack. */
+        static int32_t distSq(const cMapData::COORD& p1, const cMapData::COORD& p2);
+
+        /* Finds the shortest squared distance from a standalone point p to a line segment defined by endpoints a and b.
+        ** It also reports whether the closest point lies beyond the segment's boundaries.
+            1. It projects point p onto the infinite line passing through a and b.
+            2. If the projection falls between a and b, it returns the perpendicular squared distance. extA=false, extB=false
+            3. If the projection falls outside the line segment near endpoint a, it sets extA = true and returns the squared distance from p directly to a.
+            4. If the projection falls outside near endpoint b, it sets extB = true and returns the squared distance from p directly to b.
+        */
+        static int32_t pointToSegmentDistSq(const cMapData::COORD& p, const cMapData::COORD& a, const cMapData::COORD& b, bool& extA, bool& extB);
+
+        /* Determines if two line segments lie along the exact same infinite straight line */
+        static bool isCollinear(const cMapData::LINE_SEGMENT& s1, const cMapData::LINE_SEGMENT& s2);
+
+        /* Takes two overlapping or collinear line segments and merges them into a single, comprehensive line segment that covers the maximum physical stretch.
+        */
+        static cMapData::LINE_SEGMENT findMaxSpan(const cMapData::LINE_SEGMENT& s1, const cMapData::LINE_SEGMENT& s2);
+
+        /* validate a line segment doen't violate the distance between points parameter */
+        static bool validate_line_segment( const POINT_LIST_ITERATOR_TYPE a, const POINT_LIST_ITERATOR_TYPE b );
+
+
     private:
         static int32_t p_sq_thresh;
         static uint8_t p_state; 
@@ -48,28 +72,6 @@ class cRansac {
         static POINT_LIST_ITERATOR_TYPE     p_point_dst_list_size;
         static POINT_LIST_ITERATOR_TYPE     p_end_of_process_tracker;
 
-        /* Calculates the squared Euclidean distance between two coordinates. 
-           Passed by const reference to avoid pulling copies onto the limited AVR stack. */
-        static int32_t distSq(const cMapData::COORD& p1, const cMapData::COORD& p2);
-
-        /* Finds the shortest squared distance from a standalone point p to a line segment defined by endpoints a and b.
-        ** It also reports whether the closest point lies beyond the segment's boundaries.
-            1. It projects point p onto the infinite line passing through a and b.
-            2. If the projection falls between a and b, it returns the perpendicular squared distance. extA=false, extB=false
-            3. If the projection falls outside the line segment near endpoint a, it sets extA = true and returns the squared distance from p directly to a.
-            4. If the projection falls outside near endpoint b, it sets extB = true and returns the squared distance from p directly to b.
-        */
-        static int32_t pointToSegmentDistSq(const cMapData::COORD& p, const cMapData::COORD& a, const cMapData::COORD& b, bool& extA, bool& extB);
-
-        /* Determines if two line segments lie along the exact same infinite straight line */
-        static bool isCollinear(const cMapData::LINE_SEGMENT& s1, const cMapData::LINE_SEGMENT& s2);
-
-        /* Takes two overlapping or collinear line segments and merges them into a single, comprehensive line segment that covers the maximum physical stretch.
-        */
-        static cMapData::LINE_SEGMENT findMaxSpan(const cMapData::LINE_SEGMENT& s1, const cMapData::LINE_SEGMENT& s2);
-
-        /* validate a line segment doen't violate the distance between points parameter */
-        static bool validate_line_segment( const POINT_LIST_ITERATOR_TYPE a, const POINT_LIST_ITERATOR_TYPE b );
 };
 
 #endif // RANSAC_H

@@ -80,10 +80,10 @@ void cServo_Driver::Move( uint8_t &cmd )
     switch( cmd )
     {
         case 3:
-            p_target_value -= 21;
+            p_target_value += 21;
             break;
         case 4:
-            p_target_value += 21;
+            p_target_value -= 21;
             break;
     }
 }

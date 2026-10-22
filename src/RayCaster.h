@@ -23,6 +23,14 @@
             
             /* Fetch the completion verdict */
             static bool     isBlocked() { return p_is_blocked; }
+            
+            /* Core vector algebra intersection test between two 2D line segments */
+            static bool     testSegmentIntersection(
+                                FixedPointReal p0_x, FixedPointReal p0_y, 
+                                FixedPointReal p1_x, FixedPointReal p1_y,
+                                FixedPointReal p2_x, FixedPointReal p2_y, 
+                                FixedPointReal p3_x, FixedPointReal p3_y);
+
 
         private:
             static uint8_t  p_state;          // State machine control index
@@ -32,12 +40,6 @@
             static cMapData::COORD p_ray_start; // Stored ray properties
             static cMapData::COORD p_ray_end;
 
-            /* Core vector algebra intersection test between two 2D line segments */
-            static bool     testSegmentIntersection(
-                                FixedPointReal p0_x, FixedPointReal p0_y, 
-                                FixedPointReal p1_x, FixedPointReal p1_y,
-                                FixedPointReal p2_x, FixedPointReal p2_y, 
-                                FixedPointReal p3_x, FixedPointReal p3_y);
     };
 
 #endif // RAYCASTER_H

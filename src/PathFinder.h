@@ -36,6 +36,7 @@
                 STATE_INIT_SEARCH,
                 STATE_EVALUATE_NODE,
                 STATE_WAIT_FOR_RAYCAST,
+                STATE_EVALUATE_GLOBAL_FALLBACK,
                 STATE_SELECT_WINNER
             };
 

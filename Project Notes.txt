@@ -111,6 +111,11 @@ Video 4 - Motor control using the L298N
 		{"N":5,"D1":1,"D2":180}
 	Take UltraSonic measurement
 		{"H":ID,"N":21,"D1":2}
+	AutoPilot
+		{"N":6,"D1":4000,"D2":0,"D3":50}
+		{"N":7}
+	Web interface
+		http://192.168.4.1/
 	10/10/2026
 		Worked out a basic order of operations for Geometric Arc Feature Mapping.
 			Short, short version.
@@ -120,6 +125,13 @@ Video 4 - Motor control using the L298N
 					2.2) Line segments are stored at circle coordance with a radious and cord angle. the cord makes up the line segment.
 						This saves on cpu overhead due to the use of a QoD optimization that test the distance of a circle to a line before performing detail intersect calculations.
 				3.) Each way point is explored by order of probiliaty until the target is reached.
+	10/16/2026
+		Finished converting scanned distances into x,y points and then converting points into mapped objects. 
+	10/22/2026
+		Finished waypoint generator. and pathfinder algotherm.
+		Live stream video from http://192.168.4.1
+		Wrote several debug python scripts to visualize the data process pipeline.
+
 
 
 	

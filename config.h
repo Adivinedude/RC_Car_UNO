@@ -31,8 +31,8 @@
     #define ULTRASONIC_OBSTACLE_DISTANCE    1.000   // (m)
 
     // Braking fence / Active Steering Safety Monitor
-    #define BRAKING_FENCE_THRESHOLD_MM      0.100   // Brake if an obstacle is closer than this (m)
-    #define BRAKING_FENCE_HYSTERESIS_MM     0.025   // Release brake only beyond threshold + hysteresis (m)
+    #define BRAKING_FENCE_THRESHOLD      0.100   // Brake if an obstacle is closer than this (m)
+    #define BRAKING_FENCE_HYSTERESIS     0.025   // Release brake only beyond threshold + hysteresis (m)
 
     // Map Data
     #define MAP_DATA_SIZE_POINT_LIST      19      // Size of the scan point list
@@ -40,12 +40,12 @@
     #define MAP_DATA_SIZE_WAYPOINT_LIST   20      // Size of the waypoint list
 
     // Object Mapper
-    #define SCAN_SERVO_WAIT         200000                  // 100ms wait time for servo to reach start position.
+    #define SCAN_SERVO_WAIT         2000000                  // 100ms wait time for servo to reach start position.
     #define SCAN_POLLING_WAIT       ULTRASONIC_ECHO_TIMEOUT // measurement polling interval
 
     // Ransac algorthoum
     #define RANSAC_POLLING_WAIT     100       // 100ms inbetween polling
-    #define RANSAC_MIN_DISTANCE     200      // Max distance between two points to be considered a line segment (mm) 
+    #define RANSAC_MIN_DISTANCE     100      // Max distance between two points to be considered a line segment (mm) 
 
     // Waypoint Generator
     #define WAYPOINT_POLLING_WAIT   10000   // IDLE time wait.
@@ -72,7 +72,7 @@
 
         // #define PROFILER 30             // Print average time for main loop to serial
 
-        #define CAL_DRIVE_CMD_PRINT  // Print Calibrated_Drive debug information
+        // #define CAL_DRIVE_CMD_PRINT  // Print Calibrated_Drive debug information
 
         // #define DEBUG_TB6612
 
@@ -236,7 +236,7 @@ inline void printHex32(uint32_t value)
             #ifdef _DEBUG
                 #define AP_PRINT(s)      std::cout << s;
                 #define AP_PRINTLN(s)    std::cout << s << std::endl;
-                #define AP_PRINT_FPR(s)  std::cout << s;
+                #define AP_PRINT_FPR(s)  std::cout << s.getRaw();
 
             #else
                 #define AP_PRINT(s)      Serial.print(s);

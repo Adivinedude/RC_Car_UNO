@@ -87,7 +87,9 @@ uint32_t cSerial_Handler::loop()
                                 {
                                     p_rx_buffer[p_buffer_head] = 0;
                                 }
+                                SH_PRINT( F( "{" ) );
                                 PrintBuffer( p_rx_buffer, RX_BUFFER_SIZE);
+                                SH_PRINT( F( "}" ) )
                                 p_buffer_head = temp;
                             }
                         #endif

@@ -1,5 +1,8 @@
 #include "WaypointGenerator.h"
 #include "../config.h"
+#include "RANSAC.h"
+#include "LocationTracker.h"
+#include "RayCaster.h"
 
 // Static member definitions
 uint8_t cWaypointGenerator::p_state         = 0;
@@ -10,7 +13,7 @@ cWaypointGenerator::~cWaypointGenerator() {}
 
 void cWaypointGenerator::setup()
 {
-    PATH_PRINTLN( F( "cWaypointGen::setup" ) );
+    PATH_PRINTLN( F( "{cWaypointGen::setup}" ) );
     p_state         = 0;
     p_object_index  = 0;
     p_write_index   = 0;
@@ -18,7 +21,7 @@ void cWaypointGenerator::setup()
 
 void cWaypointGenerator::startProcessing()
 {
-    PATH_PRINTLN( F( "waypoint start" ) );
+    PATH_PRINTLN( F( "{WP start}" ) );
 
     if( p_state == 0 )
     {
@@ -41,7 +44,7 @@ uint32_t cWaypointGenerator::loop()
         case 2: // process objects one at a time, yielding between each
             if (p_object_index >= MAP_DATA_SIZE_OBJECT_LIST)
             {
-                PATH_PRINTLN( F( "waypoint loop complete" ) );
+                PATH_PRINTLN( F( "{waypoint loop complete}" ) );
                 p_state = 0; // pass complete, return to idle
                 return YIELD_TO_OTHER_TASK(0);
             }
@@ -55,75 +58,41 @@ uint32_t cWaypointGenerator::loop()
                 int16_t dx = end.x - begin.x;
                 int16_t dy = end.y - begin.y;
 
-                // Compute segment length using fixed-point math
+                // Compute segment length using fixed-point math to normalize vectors
                 FixedPointReal dx_fpr = FixedPointReal(dx).toMeters();
                 FixedPointReal dy_fpr = FixedPointReal(dy).toMeters();
                 FixedPointReal length = (dx_fpr * dx_fpr + dy_fpr * dy_fpr).sqrt();
 
                 if (length > FPR_RAW(0))
                 {
-                    FixedPointReal safe_dist = FPR_RAW(WAYPOINT_SAFE_DISTANCE);
+                    FixedPointReal safe_dist = FPR_RAW(WAYPOINT_SAFE_DISTANCE + 0.005);
                     FixedPointReal scale     = safe_dist / length;
 
+                    // 1. Calculate standard collinear offsets (0 and 180 degrees)
                     int16_t ext_x = (dx_fpr * scale).toMM();
                     int16_t ext_y = (dy_fpr * scale).toMM();
 
-                    int16_t target_wp1_x = begin.x - ext_x;
-                    int16_t target_wp1_y = begin.y - ext_y;
-                    int16_t target_wp2_x = end.x + ext_x;
-                    int16_t target_wp2_y = end.y + ext_y;
+                    // 2. Calculate perpendicular normal offsets (90 degrees left and right)
+                    int16_t perp_x = ((FixedPointReal(0) - dy_fpr) * scale).toMM();
+                    int16_t perp_y = (dx_fpr * scale).toMM();
 
-                    // PHASE 5 PATH COMPRESSION: Scan for existing waypoints linked to this parent object
-                    bool found_existing = false;
-                    uint8_t match_count = 0;
+                    // --- GENERATING THE 6-WAYPOINT STATIC FAN ---
 
-                    for (uint8_t slot = 0; slot < MAP_DATA_SIZE_WAYPOINT_LIST; slot++)
-                    {
-                        if (cMapData::waypoint_list[slot].active &&
-                            cMapData::waypoint_list[slot].has_parent &&
-                            cMapData::waypoint_list[slot].parent_object == p_object_index)
-                        {
-                            // In-place update matching pair sequentially
-                            if (match_count == 0)
-                            {
-                                cMapData::waypoint_list[slot].pos.x = target_wp1_x;
-                                cMapData::waypoint_list[slot].pos.y = target_wp1_y;
-                                PATH_PRINT( F( "waypoint " ) );
-                                PATH_PRINT( slot );
-                                PATH_PRINT( F( " moved " ) );
-                                PATH_PRINT_COORD( cMapData::waypoint_list[slot].pos );
-                                PATH_PRINTLN( F( "" ) );
-                                
-                                cMapData::waypoint_list[slot].consumed = false; // reset for path re-evaluation
-                                match_count++;
-                            }
-                            else if (match_count == 1)
-                            {
-                                cMapData::waypoint_list[slot].pos.x = target_wp2_x;
-                                cMapData::waypoint_list[slot].pos.y = target_wp2_y;
+                    // [ENDPOINT A: BEGIN VERTEX TIP]
+                    // 180° Inline backwards extension
+                    p_write_index = addWaypoint(begin.x - ext_x, begin.y - ext_y, p_object_index, p_write_index);
+                    // 90° Perpendicular Left
+                    p_write_index = addWaypoint(begin.x + perp_x, begin.y + perp_y, p_object_index, p_write_index);
+                    // 90° Perpendicular Right
+                    p_write_index = addWaypoint(begin.x - perp_x, begin.y - perp_y, p_object_index, p_write_index);
 
-                                PATH_PRINT( F( "waypoint " ) );
-                                PATH_PRINT( slot );
-                                PATH_PRINT( F( " moved " ) );
-                                PATH_PRINT_COORD( cMapData::waypoint_list[slot].pos );
-                                PATH_PRINTLN( F( "" ) );
-
-                                cMapData::waypoint_list[slot].consumed = false;
-                                match_count++;
-                                found_existing = true;
-                                break; // Sibling pair updated completely
-                            }
-                        }
-                    }
-
-                    // Fallback to traditional FIFO loop allocations if no parent matching node exists yet
-                    if (!found_existing)
-                    {
-                        // WP1: extend backwards from begin (away from end)
-                        p_write_index = addWaypoint(target_wp1_x, target_wp1_y, p_object_index, p_write_index);
-                        // WP2: extend forwards from end (away from begin)
-                        p_write_index = addWaypoint(target_wp2_x, target_wp2_y, p_object_index, p_write_index);
-                    }
+                    // [ENDPOINT B: END VERTEX TIP]
+                    // 0° Inline forwards extension
+                    p_write_index = addWaypoint(end.x + ext_x, end.y + ext_y, p_object_index, p_write_index);
+                    // 90° Perpendicular Left
+                    p_write_index = addWaypoint(end.x + perp_x, end.y + perp_y, p_object_index, p_write_index);
+                    // 90° Perpendicular Right
+                    p_write_index = addWaypoint(end.x - perp_x, end.y - perp_y, p_object_index, p_write_index);
                 }
 
                 // Mark this object as processed so we don't duplicate waypoints
@@ -155,11 +124,11 @@ uint8_t cWaypointGenerator::addWaypoint(int16_t x, int16_t y, OBJECT_LIST_ITERAT
             cMapData::waypoint_list[slot].active        = true;
             cMapData::waypoint_list[slot].consumed      = false;
 
-            PATH_PRINT( F( "waypoint " ) );
+            PATH_PRINT( F( "{WP: " ) );
             PATH_PRINT( slot );
             PATH_PRINT( F( " NEW " ) );
             PATH_PRINT_COORD( cMapData::waypoint_list[slot].pos );
-            PATH_PRINTLN( F( "" ) );
+            PATH_PRINTLN( F( "}" ) );
 
             return (slot + 1) % MAP_DATA_SIZE_WAYPOINT_LIST;
         }
@@ -173,11 +142,11 @@ uint8_t cWaypointGenerator::addWaypoint(int16_t x, int16_t y, OBJECT_LIST_ITERAT
             cMapData::waypoint_list[slot].has_parent    = true;
             cMapData::waypoint_list[slot].active        = true;
             cMapData::waypoint_list[slot].consumed      = false;
-            PATH_PRINT( F( "waypoint " ) );
+            PATH_PRINT( F( "{WP: " ) );
             PATH_PRINT( slot );
             PATH_PRINT( F( " USED " ) );
             PATH_PRINT_COORD( cMapData::waypoint_list[slot].pos );
-            PATH_PRINTLN( F( "" ) );
+            PATH_PRINTLN( F( "}" ) );
 
             return (slot + 1) % MAP_DATA_SIZE_WAYPOINT_LIST;
         }
