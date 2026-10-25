@@ -29,6 +29,8 @@
             // Expose the prebuilt command structure payload directly
             static s_command_struct getPrebuiltPacket() { return p_prebuilt_pkt; }
 
+            static uint8_t  getBestNodeIndex() { return p_best_node_index; }
+
         private:
             enum eState : uint8_t
             {

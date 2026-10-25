@@ -80,7 +80,7 @@ uint32_t cUSScan::loop()
 
 void cUSScan::ReportUSMeasurement( FixedPointReal & d )
 {
-    int16_t angle = (int16_t)(cLocationTracker::getTheta() + p_servo_angle);
+    int16_t angle = (int16_t)(cLocationTracker::getTheta() + p_servo_angle - 90);
     SCAN_PRINT( F( " Report: " ) );
     SCAN_PRINT( angle );
     SCAN_PRINT( F( " : " ) );
@@ -94,7 +94,7 @@ void cUSScan::ReportUSMeasurement( FixedPointReal & d )
         return;
     }
     // smallest measurment should be 40mm. a Zero represents a timeout condition.
-    if( d <= FPR_RAW(0.001) )
+    if( d <= FPR_RAW(0.001) || d >= FPR_RAW(0.3048) )
     {
         return;
     }
@@ -112,10 +112,16 @@ void cUSScan::ReportUSMeasurement( FixedPointReal & d )
         cMapData::point_list[iter].active = true; 
         POINTS_PRINT( F( "{Scan Point " ) );
         POINTS_PRINT( iter );
-        POINTS_PRINT( F( ": X: " ) );
+        POINTS_PRINT( F( ": D: ") );
+        POINTS_PRINT_FPR( d );
+        POINTS_PRINT( F( "  X: " ) );
         POINTS_PRINT( cMapData::point_list[iter].pos.x );
         POINTS_PRINT( F( " Y: " ) );
         POINTS_PRINT( cMapData::point_list[iter].pos.y );
+        POINTS_PRINT( F( " a1: ") );
+        POINTS_PRINT( cLocationTracker::getTheta() );
+        POINTS_PRINT( F( " a2: " ) );
+        POINTS_PRINT( p_servo_angle );
         POINTS_PRINTLN("}");
         break;
     }

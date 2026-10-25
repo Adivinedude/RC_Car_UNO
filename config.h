@@ -81,7 +81,7 @@
         // #define CMD_HANDLER_PRINT
 
         // #define SERIAL_HANDLER_PRINT             // Print serial handler debug information
-        #define SERIAL_HANDLER_ECHO_COMMANDS     // Echo all received commands
+        // #define SERIAL_HANDLER_ECHO_COMMANDS     // Echo all received commands
         // #define SERIAL_HANDLER_BUFFER_PRINT_FULL // Print a detailed view of the buffer
         
         #define POLLING_SCHEDULER_DISABLE_TASK_SKIPPING      // Disables slow task skipping
@@ -204,9 +204,11 @@ inline void printHex32(uint32_t value)
         #ifdef SCAN_DISPLAY_POINTS
             #define POINTS_PRINT(s)      Serial.print(s);
             #define POINTS_PRINTLN(s)    Serial.println(s);
+            #define POINTS_PRINT_FPR(s)  s.printTo(Serial);
         #else
             #define POINTS_PRINT(s)
             #define POINTS_PRINTLN(s)
+            #define POINTS_PRINT_FPR(s)
         #endif
 
         #ifdef DEBUG_SCAN

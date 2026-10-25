@@ -42,20 +42,20 @@
             static unsigned char*       token_pointers[TOKEN_INDEX_SIZE];
 
         
-            static void                 N_1( const uint16_t &, const uint16_t &, const uint16_t & );
+            static void                 N_1( const uint16_t, const uint16_t, const uint16_t );
             static void                 N_2();
-            static void                 N_3( const uint16_t &, const uint16_t & );
-            static void                 N_4( const uint16_t &, const uint16_t & );
-            static void                 N_6( const uint16_t &, const uint16_t &, const uint16_t & );
+            static void                 N_3( const uint16_t, const uint16_t );
+            static void                 N_4( const uint16_t, const uint16_t );
+            static void                 N_6( const uint16_t, const uint16_t, const uint16_t );
             static void                 N_7();
         public:
             // N_5: D1 and src are read-only; D2 is clamped (modified) inside the function.
-            static void                 N_5(  const uint16_t &, uint16_t &, const uint8_t & = SRC_SERIAL);
-            static void                 N_21( const uint16_t &, const uint8_t & = SRC_SERIAL );
+            static void                 N_5(  const uint16_t, uint16_t, const uint8_t = SRC_SERIAL);
+            static void                 N_21( const uint16_t, const uint8_t = SRC_SERIAL );
         private:
 
-            static void                 N_102( const uint16_t &, const uint16_t & );
-            static void                 N_106( const uint16_t & );
+            static void                 N_102( const uint16_t, const uint16_t );
+            static void                 N_106( const uint16_t );
     };
 
 #endif

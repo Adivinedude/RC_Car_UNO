@@ -32,31 +32,28 @@
             /* Force the autopilot into idle, stop the drive, and reset the path finder. */
             static void abort();
 
+            /* calculates the direction to the target relitave to current position and heading.*/
+            static uint16_t calculateDirectionToTarget();
+
         private:
             // Autopilot state machine states
             enum eState : uint8_t
             {
-                STATE_IDLE = 0,
-                STATE_ORIENT_SENSOR,
-                STATE_WAIT_FOR_SERVO,
-                STATE_PING_TARGET,
-                STATE_WAIT_FOR_PING,
-                STATE_EVALUATE_LOS,
-                STATE_WAIT_FOR_LOS,
-                STATE_TRIGGER_SCAN,
-                STATE_WAIT_FOR_SCAN,
-                STATE_GENERATE_WAYPOINTS,
-                STATE_WAIT_FOR_WAYPOINTS,
-                STATE_SELECT_WAYPOINT,
-                STATE_WAIT_FOR_PATHFINDER,
-                STATE_TRAVEL,
-                STATE_BRAKING,          // Active steering safety / braking fence monitor
-                STATE_WAIT_FOR_ARRIVAL,
-                STATE_TARGET_REACHED,
-                STATE_ERROR
+                STATE_IDLE = 0,             // Awaiting new targets
+                STATE_SELECT_WAYPOINT,      // Requests a path search from cPathFinder
+                STATE_WAIT_FOR_PATHFINDER,  // Yields while path search compiles
+                STATE_EXECUTE_MOTION,       // Extracts packet (Spin or Drive) & pushes to cCommand_Handler
+                STATE_BRAKING,              // Active steering safety, background pings, & arrival monitoring
+                STATE_CHECK_DESTINATION,    // Tests if final global destination has been reached
+                STATE_TRIGGER_SCAN,         // Hardware ultrasonic scan sweeps surroundings
+                STATE_WAIT_FOR_SCAN,        // Yields while physical sensor head moves
+                STATE_GENERATE_WAYPOINTS,   // Computes local open navigation corner nodes
+                STATE_WAIT_FOR_WAYPOINTS,   // Yields for waypoint generator completion
+                STATE_ERROR                 // Fallback catch-all for failures
             };
 
             static uint8_t          p_state;            // current state machine state
+            static uint8_t          p_next_state;       // next state to call after a scan is complete.
             static int16_t          p_target_x;         // target X coordinate (mm)
             static int16_t          p_target_y;         // target Y coordinate (mm)
             static FixedPointReal   p_target_speed;     // requested travel speed
@@ -64,12 +61,15 @@
             static bool             p_los_blocked;      // Tracks if the direct target line-of-sight is obstructed
 
             // Active steering safety / braking fence
-            static bool             p_braking_fence_armed;   // Safety monitor armed during physical travel
+            static bool             p_enable_collision_detection;   // Safety monitor armed during physical travel
             static int16_t          p_travel_heading;        // Servo lock angle (degrees) for current travel vector
             static FixedPointReal   p_safety_ping_distance;  // Latest raw background ping range (mm)
             static bool             p_brake_engaged;         // E-stop active; awaiting clear path
             static bool             p_safety_ping_pending;   // True while a background N_21 ping is in flight
             static bool             p_travel_started;        // True once the drive has started for the current travel leg
+            
+            // Optimization properties
+            static int16_t          p_last_servo_angle;      // Tracks last sent servo heading to prevent bus flooding
     };
 
 #endif // AUTOPILOT_H

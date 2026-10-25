@@ -21,10 +21,10 @@ void cWaypointGenerator::setup()
 
 void cWaypointGenerator::startProcessing()
 {
-    PATH_PRINTLN( F( "{WP start}" ) );
 
     if( p_state == 0 )
     {
+        PATH_PRINTLN( F( "{WP start}" ) );
         p_state = 1;
     }
 }
@@ -42,6 +42,15 @@ uint32_t cWaypointGenerator::loop()
             [[fallthrough]];
         
         case 2: // process objects one at a time, yielding between each
+            // PATH_PRINTLN( "{waypoint 2}" );
+            // PATH_PRINT( F( "index: " ) );
+            // PATH_PRINT( p_object_index );
+            // PATH_PRINT( F( " a:" ) );
+            // PATH_PRINT( (uint8_t)cMapData::object_list[p_object_index].active );
+            // PATH_PRINT( F( " wp:" ) );
+            // PATH_PRINT( (uint8_t)cMapData::object_list[p_object_index].waypoint );
+            // PATH_PRINTLN( F( "}") );
+
             if (p_object_index >= MAP_DATA_SIZE_OBJECT_LIST)
             {
                 PATH_PRINTLN( F( "{waypoint loop complete}" ) );

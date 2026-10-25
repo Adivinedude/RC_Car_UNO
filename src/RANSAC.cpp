@@ -252,11 +252,12 @@ uint32_t cRansac::loop( )
 
             if( p_max_inliers >= 2 ) 
             {
-                cMapData::LINE_SEGMENT new_seg;
+                cMapData::LINE_SEGMENT new_seg = {};
                 new_seg.begin = cMapData::point_list[p_best_p1_idx].pos;
                 new_seg.end = cMapData::point_list[p_best_p2_idx].pos;
                 new_seg.active = 1;
-                new_seg.consumed = 0;
+                // new_seg.consumed = 0;
+                // new_seg.waypoint = 0;
 
                 bool merged = false;
 
