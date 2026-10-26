@@ -3,6 +3,7 @@
 #include "RANSAC.h"
 #include "LocationTracker.h"
 #include "RayCaster.h"
+#include "AutoPilot.h"
 
 // Static member definitions
 uint8_t cWaypointGenerator::p_state         = 0;
@@ -33,15 +34,15 @@ uint32_t cWaypointGenerator::loop()
 {
     switch (p_state)
     {
-        case 0: // idle
+        case STATE_IDLE: // idle
             return YIELD_TO_OTHER_TASK(WAYPOINT_POLLING_WAIT);
         
-        case 1: // Start a fresh pass over the object list
+        case STATE_RESET: // Start a fresh pass over the object list
             p_object_index = 0;
-            p_state++;
+            p_state = STATE_ADD_OBJECT_ENDPOINTS;
             [[fallthrough]];
         
-        case 2: // process objects one at a time, yielding between each
+        case STATE_ADD_OBJECT_ENDPOINTS: // process objects one at a time, yielding between each
             // PATH_PRINTLN( "{waypoint 2}" );
             // PATH_PRINT( F( "index: " ) );
             // PATH_PRINT( p_object_index );
@@ -54,7 +55,7 @@ uint32_t cWaypointGenerator::loop()
             if (p_object_index >= MAP_DATA_SIZE_OBJECT_LIST)
             {
                 PATH_PRINTLN( F( "{waypoint loop complete}" ) );
-                p_state = 0; // pass complete, return to idle
+                p_state = STATE_ADD_NAV_POINTS; // pass complete, calculate nav points
                 return YIELD_TO_OTHER_TASK(0);
             }
 
@@ -110,14 +111,56 @@ uint32_t cWaypointGenerator::loop()
 
             p_object_index++;
             return YIELD_TO_OTHER_TASK(0);
+        case STATE_ADD_NAV_POINTS:
+        {
+            // Look-ahead nav point: WAYPOINT_NAV_LOOKAHEAD meters from the current position, on the line pointing at the target.
+            FixedPointReal cur_x = cLocationTracker::getX();                            // meters
+            FixedPointReal cur_y = cLocationTracker::getY();                            // meters
+            FixedPointReal tgt_x = FixedPointReal( cAutoPilot::getTargetX() ).toMeters();
+            FixedPointReal tgt_y = FixedPointReal( cAutoPilot::getTargetY() ).toMeters();
 
+            FixedPointReal dx = tgt_x - cur_x;
+            FixedPointReal dy = tgt_y - cur_y;
+
+            if( dx != FPR_RAW(0) || dy != FPR_RAW(0) )   // no bearing when already on the target
+            {
+                int16_t        heading = FixedPointReal::atan2( dy, dx );               // 0..359 deg
+                FixedPointReal dist    = ( dx * dx + dy * dy ).sqrt();
+                FixedPointReal reach   = FPR_RAW( WAYPOINT_NAV_LOOKAHEAD );             // meters
+                if( dist < reach )
+                {
+                    reach = dist;
+                }
+
+                int16_t        nav_x   = ( cur_x + reach * FixedPointReal::cos( heading ) ).toMM();
+                int16_t        nav_y   = ( cur_y + reach * FixedPointReal::sin( heading ) ).toMM();
+
+                // One slot per pass. addWaypoint() returns the probe index untouched
+                // when the list is full, so the state still terminates.
+                uint8_t probe = p_write_index;
+                p_write_index = addWaypoint( nav_x, nav_y, 0, probe, true );
+
+                PATH_PRINT( F( "{NAV POINT: " ) );
+                PATH_PRINT( nav_x );
+                PATH_PRINT( F( ", " ) );
+                PATH_PRINT( nav_y );
+                if( p_write_index == probe )
+                {
+                    PATH_PRINT( F( " list full" ) );
+                }
+                PATH_PRINTLN( F( "}" ) );
+            }
+
+            p_state = STATE_IDLE;            // must leave: the autopilot polls working()
+            break;
+        }
         default:
             p_state = 0;
     }
     return YIELD_TO_OTHER_TASK(0);
 }
 
-uint8_t cWaypointGenerator::addWaypoint(int16_t x, int16_t y, OBJECT_LIST_ITERATOR_TYPE parent, uint8_t index)
+uint8_t cWaypointGenerator::addWaypoint(int16_t x, int16_t y, OBJECT_LIST_ITERATOR_TYPE parent, uint8_t index, bool nav_point)
 {
     for (uint8_t i = 0; i < MAP_DATA_SIZE_WAYPOINT_LIST; i++)
     {
@@ -129,9 +172,11 @@ uint8_t cWaypointGenerator::addWaypoint(int16_t x, int16_t y, OBJECT_LIST_ITERAT
             cMapData::waypoint_list[slot].pos.x         = x;
             cMapData::waypoint_list[slot].pos.y         = y;
             cMapData::waypoint_list[slot].parent_object = parent;
-            cMapData::waypoint_list[slot].has_parent    = true;
+            cMapData::waypoint_list[slot].flag_bits     = 0;
             cMapData::waypoint_list[slot].active        = true;
             cMapData::waypoint_list[slot].consumed      = false;
+            cMapData::waypoint_list[slot].has_parent    = !nav_point;
+            cMapData::waypoint_list[slot].is_nav_point  = nav_point;
 
             PATH_PRINT( F( "{WP: " ) );
             PATH_PRINT( slot );
@@ -148,6 +193,7 @@ uint8_t cWaypointGenerator::addWaypoint(int16_t x, int16_t y, OBJECT_LIST_ITERAT
             cMapData::waypoint_list[slot].pos.x         = x;
             cMapData::waypoint_list[slot].pos.y         = y;
             cMapData::waypoint_list[slot].parent_object = parent;
+            cMapData::waypoint_list[slot].flag_bits     = 0;
             cMapData::waypoint_list[slot].has_parent    = true;
             cMapData::waypoint_list[slot].active        = true;
             cMapData::waypoint_list[slot].consumed      = false;

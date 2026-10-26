@@ -130,8 +130,11 @@ Video 4 - Motor control using the L298N
 	10/22/2026
 		Finished waypoint generator. and pathfinder algotherm.
 		Live stream video from http://192.168.4.1
-		Wrote several debug python scripts to visualize the data process pipeline.
+		Had AI Write several debug related python scripts to visualize the data process pipeline.
 
+	10/25/2026
+		Finished debugging cPathFinder and cWaypointGenerator. Found another math overflow bug in cLocationTracker. currently not counting for the ramp rate. its introducing a 1.4mm error per move at 100mm/s so I'm going to ignore it for now.
+		Searching for the TCP transer bug, once thats finished I will start filming a remote deministration.
 
 
 	

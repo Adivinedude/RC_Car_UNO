@@ -91,7 +91,7 @@
         
         size_t printTo(Print& p) const;
 
-        // --- Unit conversion helpers: millimetres (Tier A/C) <-> metres (Tier B) ---
+        // --- Unit conversion helpers: millimeters (Tier A/C) <-> meters (Tier B) ---
         static constexpr FixedPointReal fromMM( int32_t mm )   // mm -> m
         {
             return FixedPointReal( (int32_t)( ( (int64_t)mm * 16384 + 500 ) / 1000 ), true );

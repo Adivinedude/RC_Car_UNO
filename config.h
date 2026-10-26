@@ -40,7 +40,7 @@
     #define MAP_DATA_SIZE_WAYPOINT_LIST   20      // Size of the waypoint list
 
     // Object Mapper
-    #define SCAN_SERVO_WAIT         2000000                  // 100ms wait time for servo to reach start position.
+    #define SCAN_SERVO_WAIT         20000                   // 100ms wait time for servo to reach start position.
     #define SCAN_POLLING_WAIT       ULTRASONIC_ECHO_TIMEOUT // measurement polling interval
 
     // Ransac algorthoum
@@ -50,6 +50,7 @@
     // Waypoint Generator
     #define WAYPOINT_POLLING_WAIT   10000   // IDLE time wait.
     #define WAYPOINT_SAFE_DISTANCE  0.091   // Minimum distance to set waypoint away from ends of objects (m)
+    #define WAYPOINT_NAV_LOOKAHEAD  ULTRASONIC_OBSTACLE_DISTANCE  // Look-ahead nav point distance from current position (m)
 
     #define AUTOPILOT_POLLING_WAIT          10000   // IDLE time wait
     #define AUTOPILOT_ARRIVAL_TOLERANCE     0.020   // (m)

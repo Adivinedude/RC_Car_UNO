@@ -52,8 +52,9 @@ void cLocationTracker::update_position( const   uint32_t    ticks,
             break;
         case 1:
             // 2.0  Convert ticks into seconds.
-            dt = FixedPointReal(elapsed_ticks) / 2000000L;
-
+            // BUG FIX dt = FixedPointReal(elapsed_ticks / 2000000L) ; // over run error
+            dt = FixedPointReal( (int32_t)( ((int64_t)elapsed_ticks << 14) / 2000000LL ), true );  
+                      
             // 2.1  Linear Scaling: Map current PWM directly to estimated base speed (mm/s)
             left_speed = 0;
             if (pwm_left_target != 0)
