@@ -151,7 +151,7 @@ uint32_t cPathFinder::loop()
                 FixedPointReal current_distance = (dx * dx + dy * dy).sqrt();
                 PATH_PRINT( F( "{current_distance: ") );
                 PATH_PRINT_FPR( current_distance );
-                PATH_PRINTLN( F( " }" ) );
+                PATH_PRINTLN( F( "} " ) );
 
                 if (current_distance < p_min_distance)
                 {
@@ -236,7 +236,7 @@ uint32_t cPathFinder::loop()
                 FixedPointReal b_x = FixedPointReal(p_best_node.x).toMeters();
                 FixedPointReal b_y = FixedPointReal(p_best_node.y).toMeters();
                 
-                PATH_PRINT( F( "{Best Node: " ) );
+                PATH_PRINT( F( "Best Node: " ) );
                 PATH_PRINT( p_best_node_index );
                 PATH_PRINT( F( " " ) );
                 PATH_PRINT_COORD( p_best_node );
@@ -252,15 +252,15 @@ uint32_t cPathFinder::loop()
                 if (steering_adjustment > 180)  steering_adjustment -= 360;
                 if (steering_adjustment < -180) steering_adjustment += 360;
 
-                if (steering_adjustment != 0)
+                if (abs(steering_adjustment) > 5)
                 {
-                    PATH_PRINT( F( " spin " ) );
+                    PATH_PRINT( F( " spin" ) );
                     p_prebuilt_pkt.cmd = (steering_adjustment > 0) ? DRIVE_LEFT_SPIN : DRIVE_RIGHT_SPIN;
                     p_prebuilt_pkt.drive.distance = FixedPointReal((int32_t)abs(steering_adjustment)); 
                 }
                 else
                 {
-                    PATH_PRINT( F( " drive " ) );
+                    PATH_PRINT( F( " drive" ) );
                     p_prebuilt_pkt.cmd = DRIVE_FORWARD;
                     p_prebuilt_pkt.drive.distance = travel_distance; 
                 }
