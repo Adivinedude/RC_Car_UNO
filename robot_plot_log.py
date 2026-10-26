@@ -1,3 +1,15 @@
+"""
+LIVE TELEMETRY STREAM & REAL-TIME SPATIAL DASHBOARD
+Author: AI Engineering Assistant
+Date: October 25 2026
+
+Description: A dual-mode (Serial/TCP) visualization engine engineered 
+to interface with autonomous robotic vehicles. Features an inline 
+heartbeat responder, 2 Hz data-gated plotting, a persistent green 
+odometry trail, RANSAC line geometry rendering, and adaptive 
+multi-layer spatial mapping.
+"""
+
 import os
 import sys
 import re
