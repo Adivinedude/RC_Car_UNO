@@ -7,7 +7,7 @@
     #define COMMAND_HANDLER_FIFO_SIZE 8     // number of commands to store
 
     // POLLING SCHEDULER
-    #define POLL_MAX_TASK   12      // number of task to run
+    #define POLL_MAX_TASK   13      // number of task to run
     #define POLL_MAX_SKIPS  5       // number of times a task can be skipped
     #define POLL_ADJ_TIME   50      // number of ticks the polling scheduler needs to work
 
@@ -27,12 +27,12 @@
     // ultrasonic sensor parameters (values are in ticks, 0.5us)
     #define ULTRASONIC_TRIGGER_HOLD         20      // 10us Time the trigger pin is held HIGH
     #define ULTRASONIC_ECHO_TIMEOUT         56000   // 28ms Maximium
-    #define ULTRASONIC_COOLOFF_PERIOD       120000  // 60ms     // minimum Time inbetween pings
+    #define ULTRASONIC_COOLOFF_PERIOD       56000   // 120000  // 60ms     // minimum Time inbetween pings
     #define ULTRASONIC_OBSTACLE_DISTANCE    1.000   // (m)
 
     // Braking fence / Active Steering Safety Monitor
-    #define BRAKING_FENCE_THRESHOLD      0.100   // Brake if an obstacle is closer than this (m)
-    #define BRAKING_FENCE_HYSTERESIS     0.025   // Release brake only beyond threshold + hysteresis (m)
+    #define BRAKING_FENCE_THRESHOLD      0.200   // Brake if an obstacle is closer than this (m)
+    #define BRAKING_FENCE_HYSTERESIS     0.050   // Release brake only beyond threshold + hysteresis (m)
 
     // Map Data
     #define MAP_DATA_SIZE_POINT_LIST      19      // Size of the scan point list
@@ -40,8 +40,10 @@
     #define MAP_DATA_SIZE_WAYPOINT_LIST   20      // Size of the waypoint list
 
     // Object Mapper
-    #define SCAN_SERVO_WAIT         20000                   // 100ms wait time for servo to reach start position.
+    #define SCAN_SERVO_INIT_WAIT    1000000                 // 500ms wait time for servo to reach start position.
+    #define SCAN_SERVO_WAIT         300000                  // 150ms wait time for the servo to reach the next position. 
     #define SCAN_POLLING_WAIT       ULTRASONIC_ECHO_TIMEOUT // measurement polling interval
+    #define SCAN_VALID_DISTANCE     1.1000                  // Maximum distance before a scan point is rejected.
 
     // Ransac algorthoum
     #define RANSAC_POLLING_WAIT     100       // 100ms inbetween polling
@@ -55,6 +57,7 @@
     #define AUTOPILOT_POLLING_WAIT          10000   // IDLE time wait
     #define AUTOPILOT_ARRIVAL_TOLERANCE     0.020   // (m)
     #define AUTOPILOT_SCAN_RANGE            1.000   // (m)
+    #define BRAKING_TIMEOUT_MS              20000000 // 10 seconds.
     // Enable/Disable Serial debugging
     #define DEBUG_THIS_APP
 
@@ -62,9 +65,9 @@
     #ifdef DEBUG_THIS_APP
         // #define CALIBRATE_ROBOT      // Enable direct write to pwm signals via IR remote, and last mile battery voltage via serial.
 
-        #define DEBUG_USING_SERIAL   // Prevents the Serial.buffer from blocking task when printing debug information.
+        // #define DEBUG_USING_SERIAL   // Prevents the Serial.buffer from blocking task when printing debug information.
 
-        #define DISABLE_DRIVE        // Disables wheel drive
+        // #define DISABLE_DRIVE        // Disables wheel drive
 
         #define DISABLE_IR_REMOTE    // Stops the kids from using the tv remote to control the car
         // #define IR_HANDLER_DEBUG        
@@ -73,16 +76,16 @@
 
         // #define PROFILER 30             // Print average time for main loop to serial
 
-        // #define CAL_DRIVE_CMD_PRINT  // Print Calibrated_Drive debug information
+        #define CAL_DRIVE_CMD_PRINT  // Print Calibrated_Drive debug information
 
         // #define DEBUG_TB6612
 
         // #define MAIN_LOOP_PRINT      // Print Main Loop debug information
 
-        // #define CMD_HANDLER_PRINT
+        #define CMD_HANDLER_PRINT
 
         // #define SERIAL_HANDLER_PRINT             // Print serial handler debug information
-        // #define SERIAL_HANDLER_ECHO_COMMANDS     // Echo all received commands
+        #define SERIAL_HANDLER_ECHO_COMMANDS     // Echo all received commands
         // #define SERIAL_HANDLER_BUFFER_PRINT_FULL // Print a detailed view of the buffer
         
         #define POLLING_SCHEDULER_DISABLE_TASK_SKIPPING      // Disables slow task skipping
@@ -95,11 +98,11 @@
 
         // #define DEBUG_SCAN
 
-        #define DEBUG_RANSAC
+        // #define DEBUG_RANSAC
 
         #define DEBUG_AUTOPILOT
 
-        #define DEBUG_PATHFINDER
+        // #define DEBUG_PATHFINDER
 
         // Todo: increase the buffer to prevent debug problems.
         // #define SERIAL_RX_BUFFER_SIZE 128

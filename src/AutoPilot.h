@@ -44,6 +44,7 @@
                 STATE_WAIT_FOR_PATHFINDER,  // Yields while path search compiles
                 STATE_EXECUTE_MOTION,       // Extracts packet (Spin or Drive) & pushes to cCommand_Handler
                 STATE_BRAKING,              // Active steering safety, background pings, & arrival monitoring
+                STATE_BRAKING_ACTIVE,       // E-stop active; background pings & path clearance monitoring
                 STATE_CHECK_DESTINATION,    // Tests if final global destination has been reached
                 STATE_TRIGGER_SCAN,         // Hardware ultrasonic scan sweeps surroundings
                 STATE_WAIT_FOR_SCAN,        // Yields while physical sensor head moves
@@ -70,6 +71,7 @@
             
             // Optimization properties
             static int16_t          p_last_servo_angle;      // Tracks last sent servo heading to prevent bus flooding
+            static uint32_t         p_break_active_timer;    // Track time the collision avoidance break has been engaged.
     };
 
 #endif // AUTOPILOT_H

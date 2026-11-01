@@ -46,22 +46,40 @@ void cCalibrated_Drive::cmd( uint8_t command, FixedPointReal distance, FixedPoin
 
 uint32_t cCalibrated_Drive::loop()
 {
+    // // --- TEMPORARY DIAGNOSTIC PRINT ---
+    // static uint32_t diagnostic_timer = 0;
+    // if (time_ticks - diagnostic_timer > 2000000UL) // Triggers strictly once per second
+    // {
+    //     diagnostic_timer = time_ticks;
+    //     Serial.print(F("[DIAGNOSTIC] CD Working: "));
+    //     Serial.print(cCalibrated_Drive::working());
+    //     Serial.print(F(" | p_state: 0x"));
+    //     Serial.print(p_state, HEX);
+    //     Serial.print(F(" | getCurrentCommand: 0x"));
+    //     Serial.print(cCalibrated_Drive::getCurrentCommand(), HEX);
+    //     Serial.print(F(" | cmd_start_time: "));
+    //     Serial.println( cmd_start_time );
+    // }
+
     uint32_t rt;
     rt = state_machine();
 
-    // Each non-jog command, is assigned a duration. (how long to run)
-    // Check to see if the command's'duration has expired.
+    // Check to see if the command's duration has expired.
     if (cmd_start_time != 0 && (time_ticks - cmd_start_time) > cmd_duration)
     {
-        // Force motor outputs to stop
+        // 1. Force the location tracking task to integrate the final remaining ticks instantly
+        // while the active cruise variables are still completely intact inside the registers.
+        cLocationTracker::flushSync();
+
+        // 2. Shut off the physical motor outputs
         cmd(DRIVE_STOP);
         
-        // Explicitly clear states so odometry updates pause cleanly
+        // 3. Clear all telemetry tracking states safely
         p_pwm_left_current  = 0;
         p_pwm_right_current = 0;
         p_pwm_left_target   = 0;
         p_pwm_right_target  = 0;
-        p_state = 0;
+        p_state             = 0;
     }
     return rt;
 }
@@ -85,15 +103,20 @@ uint32_t cCalibrated_Drive::state_machine()
             case DRIVE_STOP:
                 cmd_duration = 0;
                 cmd_start_time = 0;
+                // p_state = 0;        // <-- SAFE TO CLEAR NOW: Forces working() to false immediately
+                // p_speed = 0;        // <-- CRITICAL PROTECTION: Prevents MotorCalculator re-triggering
+                // p_distance = 0;     // <-- Clean out remaining leg properties
                 break;
             case DRIVE_RESUME:
                 cmd_start_time = time_ticks;
+                p_command = p_current_command;
                 break;
         }
+
     } else {  
 // 2. Process directional commands
         #ifndef CALIBRATE_ROBOT
-            if( p_state < 10 )
+            if( p_state < DRIVE_EOL )
             {
                 rt = cMotorCalculator::process_calculations( time_ticks, p_state, p_command, p_pwm_left_target, p_pwm_right_target, p_speed, p_distance, cmd_duration, cmd_start_time);
             }
@@ -109,7 +132,8 @@ uint32_t cCalibrated_Drive::state_machine()
     cPWMRamp::process_command_changes( time_ticks, p_command, p_current_command, p_pwm_left_current, p_pwm_right_current, p_pwm_left_target, p_pwm_right_target );
 
 // 4. Process location tracking
-    cLocationTracker::update_position( time_ticks, p_current_command, p_pwm_left_current,   p_pwm_right_current,   p_pwm_left_target,    p_pwm_right_target, p_speed ); 
+    // cLocationTracker::update_position( time_ticks, p_current_command, p_pwm_left_current,   p_pwm_right_current,   p_pwm_left_target,    p_pwm_right_target, p_speed ); 
+    // refactored into an independant task.
 
 // 5. Send real command to the driver
     cTB6612::cmd(   p_current_command, 

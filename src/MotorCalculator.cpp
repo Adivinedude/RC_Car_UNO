@@ -57,45 +57,42 @@ uint32_t cMotorCalculator::process_calculations(    const   uint32_t            
                                                             uint32_t            &start_time )
 {
     static FixedPointReal voltage[3];         // { < left motor voltage >, <right motor voltage>, <battery voltage> }
-    // Calibration tables are non linear, and it is possible for the two tables to disagree causing a infinate loop.
-    // This is the lookup table tie breaker
     static uint16_t  inf_loop_breaker;  
 
     switch( state )
     {        
-        case 0:  // Start the calculations by measuring the battery voltage.
+        case 0:  
             if( speed == 0 )
             { 
                 state = 10;
                 pwm_left_target = 0;
                 pwm_right_target = 0;
-                return 0;   // YIELD to other task
+                return 0;   
             }
             DRIVE_PRINTLN( F( "CD state: 0" ) );
             AnalogRead_Start( 3 );
             state++;
-            // 104 microseconds = 208 scheduler ticks at 0.5us resolution are required to complete the ADC conversion.
             return 208; 
         break;
 
-        case 1:  // Check if the ADC has finished measuring the battery.
+        case 1:  
             if( AnalogRead_Busy() )
             {
                 DRIVE_PRINTLN( F("ADC Sleep, INCREASE sleep time of stage 0") );
-                return 0;   // YIELD to other task
+                return 0;   
             }
 
             DRIVE_PRINTLN( F( "CD state: 1" ) );
             
             voltage[0] = 0;
             voltage[1] = 0;
-            voltage[2] = AnalogRead_Get();  // store the raw ADC battery measurement
-            voltage[2] *= FPR_RAW(0.0082);  // Multiply the measurement by a coefficient to get the battery voltage.
-            inf_loop_breaker = 0;         // Reset the lookup table tie breaker
+            voltage[2] = AnalogRead_Get();  
+            voltage[2] *= FPR_RAW(0.0082);  
+            inf_loop_breaker = 0;         
             state++;
-            return 0;   // YIELD to other task   
+            return 0;   
         
-        case 2: // Apply calibration offsets for spin maneuvers
+        case 2: 
             DRIVE_PRINTLN( F( "CD state: 2" ) );
             switch( command )
             {
@@ -112,17 +109,9 @@ uint32_t cMotorCalculator::process_calculations(    const   uint32_t            
                                                             SPIN_TABLE_STEP);      
             }
             state++;  
-            return 0;   // YIELD to other task   
-
-        case 3: // (Left Side) Find the voltage to send to the motor.
+            return 0;   
+        case 3: 
             DRIVE_PRINTLN(  F( "CD state: 3" ) );
-            DRIVE_PRINT(    F( "Battery: " ) );
-            DRIVE_PRINT_FR4( voltage[2] );
-            DRIVE_PRINTLN(  F("") );
-            DRIVE_PRINT(    F( "\tSpeed request: ") );
-            DRIVE_PRINT_FR4( speed );
-            DRIVE_PRINTLN(  F("") );
-            // Lookup the voltage needed for that speed
             if(     command == DRIVE_LEFT_FOWARD
                  || command == DRIVE_LEFT_BACKWARD )
             {
@@ -131,27 +120,18 @@ uint32_t cMotorCalculator::process_calculations(    const   uint32_t            
                 voltage[0] = Get_voltage_needed_for_speed( LEFT_WHEELS, speed);
             }
 
-            DRIVE_PRINT(    F( "\tleft_wheel v: " ) );
-            DRIVE_PRINT_FR4( voltage[0] );
-            DRIVE_PRINTLN(  F("") );
-            // Is the voltage needed more than the battery voltage?
             if( voltage[0] > voltage[2] )
             {
-                // Whats the maxium speed we can get from the available battery voltage?
                 speed = Get_speed_produced_by_voltage( LEFT_WHEELS, voltage[2] );
-                speed -= inf_loop_breaker;  // apply the lookup table tie breaker
-                inf_loop_breaker++;           // increment the tie breaker
-                DRIVE_PRINT(    F( "\t\tleft speed: " ) );
-                DRIVE_PRINT_FR4( speed );
-                DRIVE_PRINTLN(  F("") );
-                return 0;   // YIELD to other task   
+                speed -= inf_loop_breaker;  
+                inf_loop_breaker++;           
+                return 0;   
             }
             state++;  
-            return 0;   // YIELD to other task
+            return 0;   
         
-        case 4: // (Right Side) Find the voltage to send to the motor.
+        case 4: 
             DRIVE_PRINTLN( F( "CD state: 4" ) );
-            // Lookup the voltage needed for that 
             if(     command == DRIVE_RIGHT_FOWARD
                  || command == DRIVE_RIGHT_BACKWARD )
             {
@@ -160,63 +140,57 @@ uint32_t cMotorCalculator::process_calculations(    const   uint32_t            
                 voltage[1] = Get_voltage_needed_for_speed( RIGHT_WHEELS, speed);
             }
             
-            DRIVE_PRINT( F( "\tright_wheel v: " ) );
-            DRIVE_PRINT_FR4( voltage[1] );
-            DRIVE_PRINTLN( F("") );
-            // Is the voltage needed more than the battery voltage?
             if( voltage[1] > voltage[2] )
             {
-                // Whats the maxium speed we can get from the available battery voltage?
                 speed = Get_speed_produced_by_voltage( RIGHT_WHEELS, voltage[2] );
-                speed -= inf_loop_breaker;  // apply the lookup table tie breaker
-                inf_loop_breaker++;           // increment the tie breaker
-                DRIVE_PRINT( F( "\tright speed: " ) );
-                DRIVE_PRINT_FR4( speed );
-                DRIVE_PRINTLN( F("") );
-                state--;  // Bounce back to re calculate Left side parameters
-                return 0;   // YIELD to other task   
+                speed -= inf_loop_breaker;  
+                inf_loop_breaker++;           
+                state--;  
+                return 0;   
             }
             state++;  
-            return 0;   // YIELD to other task   
+            return 0;   
 
-        case 5: // (Left side) Convert motor voltages into PWM duty cycles based on current battery level.
+        case 5: 
             DRIVE_PRINTLN( F( "CD state: 5" ) );
             pwm_left_target = (uint8_t)( ( voltage[0] * 255) / voltage[2] ); 
             state++;
-            return 0;   // YIELD to other task
-        case 6: // (Right side) Convert motor voltages into PWM duty cycles based on current battery level.
+            return 0;   
+        case 6: 
             DRIVE_PRINTLN( F( "CD state: 6" ) );
             pwm_right_target = (uint8_t)( ( voltage[1] * 255 ) / voltage[2] );   
             state++;
-            return 0;   // YIELD to other task
-        case 7: //  Calculate the duration at this speed to get the requested distance.
+            return 0;   
+        case 7: 
             DRIVE_PRINTLN( F( "CD state: 7" ) );
-            DRIVE_PRINT( F( "distance:" ) );
-            DRIVE_PRINT_FR4( distance );
-            DRIVE_PRINTLN( F("") );
-            
-            // Process distance request and protect from divide by zero.
             
             if( distance != 0 && speed > 0 )
             {
                 // 1 second = 2,000,000 scheduler ticks (0.5us base).
-                duration = (uint32_t)( ((int64_t)distance.getRaw() * 2000000LL) / speed.getRaw() );
+                uint32_t base_duration = (uint32_t)( ((int64_t)distance.getRaw() * 2000000LL) / speed.getRaw() );
+                
+                // Compute the absolute maximum target PWM step height required
+                int16_t max_pwm_target = (abs(pwm_left_target) > abs(pwm_right_target)) ? abs(pwm_left_target) : abs(pwm_right_target);
+                
+                // Calculate precise ramp ticks using dynamic macro variables
+                uint32_t total_ramp_ticks = ((uint32_t)max_pwm_target / CAL_RAMP_STEP) * CAL_RAMP_CYCLE_TIME;
+                
+                // Add exactly half of the active ramping time budget to offset the triangle integration shortfall
+                duration = base_duration + (total_ramp_ticks / 2);
                 start_time = ticks;
                 
-                DRIVE_PRINT( F( "duration ticks:" ) );
+                DRIVE_PRINT( F( "Adjusted duration ticks:" ) );
                 DRIVE_PRINTLN( duration );
             }
-            // when no distance is given, treat request as a jog command
             else
             {
                 duration = 0;
                 start_time = 0;
             }
             state++;
-            return 0;   // YIELD to other task
+            return 0;   
         case 8:
             DRIVE_PRINTLN( F( "CD state: 8" ) );
-            // give each pwm_target the proper sign (+/-) based on the new request
             switch( command )
             {
                 case DRIVE_BACKWARD:
@@ -233,36 +207,8 @@ uint32_t cMotorCalculator::process_calculations(    const   uint32_t            
                     break;
             }
             state++;
-            return 0;   // YIELD to other task
-        #ifdef CAL_DRIVE_CMD_PRINT
-            case 9: // Debug output
-                DRIVE_PRINTLN( F( "CD state: 9" ) );
-                DRIVE_PRINT( F( "CMD: " ) );
-                DRIVE_PRINTX( command, HEX );
-                DRIVE_PRINT( F( "  distance: " ) );
-                DRIVE_PRINT_FR4( distance );
-                DRIVE_PRINT( F( "  speed: " ) );
-                DRIVE_PRINT_FR4( speed );
-                DRIVE_PRINT( F( "  V0: " ) );
-                DRIVE_PRINT_FR4( voltage[0] );
-                DRIVE_PRINT( F( "  V1: " ) );
-                DRIVE_PRINT_FR4( voltage[1] );
-                DRIVE_PRINT( F( "  V2: " ) );
-                DRIVE_PRINT_FR4( voltage[2] );
-                DRIVE_PRINT( F( "  PWM0: " ) );
-                DRIVE_PRINT( pwm_left_target );
-                DRIVE_PRINT( F( "  PWM1: " ) );
-                DRIVE_PRINT( pwm_right_target );
-                DRIVE_PRINT( F( " start: " ) );
-                DRIVE_PRINT( start_time );
-                DRIVE_PRINT( F( "  duration: " ) );
-                DRIVE_PRINTLN( duration );
-                state++;
-                return 0;
-            #endif
+            return 0;   
         default:
-            DRIVE_PRINT( F( "CD default state: " ) );
-            DRIVE_PRINTLN( state );
             state++;
             break;                
     }

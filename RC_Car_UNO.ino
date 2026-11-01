@@ -11,6 +11,7 @@
 #include "src/WaypointGenerator.h"
 #include "src/RayCaster.h"
 #include "src/PathFinder.h"
+#include "src/LocationTracker.h"
 
 // #include <Adafruit_NeoPixel.h>
 
@@ -107,6 +108,11 @@ void setup() {
         // task 11 - Greedy Global Backtrack Path Planner
         cPathFinder::setup();
         PollingScheduler::addTask( cPathFinder::loop, 0); 
+
+        // task 12 - Location Tracker
+        cLocationTracker::setup();
+        PollingScheduler::addTask( cLocationTracker::loop, 0 );
+
     #endif
 
     Serial.println("Ready");

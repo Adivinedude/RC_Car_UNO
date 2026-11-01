@@ -13,8 +13,22 @@ void cPWMRamp::process_command_changes(     const   uint32_t    &ticks,
                                                     int16_t     &pwm_right_target )
 {
     static uint32_t last_called = 0;
-    bool sign_bits_different[2];
     int16_t delta;
+
+    // CRITICAL PAUSE INTERCEPTION:
+    // If a pause is actively requested, instantly force active software tracking to 0.
+    // This satisfies the condition that we must ramp up from zero when RESUME is called.
+    switch( command )
+    {
+        case DRIVE_IDLE:
+        case DRIVE_PAUSE:
+        case DRIVE_STOP:
+            pwm_left_current  = 0;
+            pwm_right_current = 0;
+            current_command   = command;
+            last_called       = ticks; // Sync timing registers
+            return;                    // Instantly exit; cTB6612 handles the hardware disable
+    }
 
     // Verify enough time has passed defined by CAL_RAMP_CYCLE_TIME
     // Verify We are not locked into the final PWM values
@@ -24,62 +38,65 @@ void cPWMRamp::process_command_changes(     const   uint32_t    &ticks,
         last_called = ticks;    // reset last called b/c no action is required
         return;
     }
-    last_called += CAL_RAMP_CYCLE_TIME; // incrment last called so drift does not accumilate
+    last_called += CAL_RAMP_CYCLE_TIME; // increment last called so drift does not accumulate
 
-    // check if the motor directions match between the current and requested commands
-    sign_bits_different[0] = (pwm_left_current ^ pwm_left_target) & 0x8000;
-    sign_bits_different[1] = (pwm_right_current ^ pwm_right_target) & 0x8000;
-    bool any_sign_is_different = sign_bits_different[0] || sign_bits_different[1] ;
+    // check if the motor directions match between the current and requested targets
+    bool left_sign_different  = (pwm_left_current ^ pwm_left_target) & 0x8000;
+    bool right_sign_different = (pwm_right_current ^ pwm_right_target) & 0x8000;
+    bool any_sign_is_different = left_sign_different || right_sign_different;
 
-    // Left side speed ramp
-    // If the LEFT motor is very close to zero.
-    // ZERO the motor SET the direction and HOLD until both sides directions are correct.
+    // LEFT SIDE SPEED & DIRECTION RAMP
     delta = pwm_left_target - pwm_left_current;
-    if( ( abs( pwm_left_current ) <= delta )
-        &&  any_sign_is_different )
+    
+    // Boundary check: Catch if we are exactly at 0 (from pause) OR crossing 0 (mid-motion swap)
+    if ((pwm_left_current == 0) || (any_sign_is_different && (abs(pwm_left_current) <= CAL_RAMP_STEP)))
     {
-        pwm_left_current    = 0;
-        if( pwm_left_target > 0 )
-        {
+        pwm_left_current = 0;
+        if (pwm_left_target > 0) {
             cTB6612::SetDirectionLeftFoward();
-        } else {
+        } else if (pwm_left_target < 0) {
             cTB6612::SetDirectionLeftBackward();
         }
-    } else {
-        if (delta > 0) 
-        {
-            pwm_left_current += (delta > CAL_RAMP_STEP) ? CAL_RAMP_STEP : delta;
-        } else if (delta < 0) 
-        {
-            pwm_left_current += (delta < -CAL_RAMP_STEP) ? -CAL_RAMP_STEP : delta;
-        }
+        delta = pwm_left_target; // Recalculate delta from 0 base
     }
 
-    // Right side speed ramp
-    // If the RIGHT motor is very close to zero.
-    // ZERO the motor SET the direction and HOLD until both sides directions are correct.
+    // Standard Ramping
+    if (delta > 0) {
+        pwm_left_current += (delta > CAL_RAMP_STEP) ? CAL_RAMP_STEP : delta;
+    } else if (delta < 0) {
+        pwm_left_current += (delta < -CAL_RAMP_STEP) ? -CAL_RAMP_STEP : delta;
+    }
+
+
+    // RIGHT SIDE SPEED & DIRECTION RAMP
     delta = pwm_right_target - pwm_right_current;
-    if( ( abs( pwm_right_current ) <= delta )
-        &&  any_sign_is_different )    {
-        pwm_right_current    = 0;
-        if( pwm_right_target > 0 )
-        {
+    
+    // Boundary check: Catch if we are exactly at 0 (from pause) OR crossing 0 (mid-motion swap)
+    if ((pwm_right_current == 0) || (any_sign_is_different && (abs(pwm_right_current) <= CAL_RAMP_STEP)))
+    {
+        pwm_right_current = 0;
+        if (pwm_right_target > 0) {
             cTB6612::SetDirectionRightFoward();
-        } else {
+        } else if (pwm_right_target < 0) {
             cTB6612::SetDirectionRightBackward();
         }
-
-    } else {
-        if (delta > 0) 
-        {
-            pwm_right_current += (delta > CAL_RAMP_STEP) ? CAL_RAMP_STEP : delta;
-        } else if (delta < 0) 
-        {
-            pwm_right_current += (delta < -CAL_RAMP_STEP) ? -CAL_RAMP_STEP : delta;
-        }
+        delta = pwm_right_target; // Recalculate delta from 0 base
     }
-    // update current command once all the signs match.
-    if( !any_sign_is_different )
+
+    // Standard Ramping
+    if (delta > 0) {
+        pwm_right_current += (delta > CAL_RAMP_STEP) ? CAL_RAMP_STEP : delta;
+    } else if (delta < 0) {
+        pwm_right_current += (delta < -CAL_RAMP_STEP) ? -CAL_RAMP_STEP : delta;
+    }
+
+
+    // Update current command once all the signs match.
+    if (pwm_left_current == 0 || pwm_right_current == 0)
+    {
+        current_command = command;
+    }
+    else if (!any_sign_is_different)
     {
         current_command = command;  
     }

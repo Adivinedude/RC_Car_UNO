@@ -64,7 +64,7 @@ uint32_t cUltraSonic_Handler::loop()
             US_PRINTLN( start_time );
             US_PRINT( F( "US time: " ) );
             US_PRINTLN( stop_time );
-            return YIELD_TO_OTHER_TASK(ULTRASONIC_COOLOFF_PERIOD);
+            return YIELD_TO_OTHER_TASK( (ULTRASONIC_COOLOFF_PERIOD - ULTRASONIC_ECHO_TIMEOUT) );
         default:
             p_state = 0;
     }

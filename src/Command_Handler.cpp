@@ -23,27 +23,38 @@ uint8_t           cCommand_Handler::p_registry_count = 0;
 
 void cCommand_Handler::push( s_command_struct s )
 {
-    CMD_PRINT( F( "CH PUSH cmd: 0x" ) );
-    CMD_PRINTX( s.cmd, HEX );
-    CMD_PRINT( F( " source: 0x" ) );
-    CMD_PRINTX( s.source_id, HEX );
-    CMD_PRINT( F( " payload: 0x" ) );
-    CMD_PRINTHEX( s.raw_payload[0] );
-    CMD_PRINTHEX( s.raw_payload[1] );
-    CMD_PRINTLN( F( "" ) );
-
+    switch( s.cmd )
+    {
+        case 0x11:
+        case 0x0F:
+            break;
+        default:
+            CMD_PRINT( F( "CH PUSH cmd: 0x" ) );
+            CMD_PRINTX( s.cmd, HEX );
+            CMD_PRINT( F( " source: 0x" ) );
+            CMD_PRINTX( s.source_id, HEX );
+            CMD_PRINT( F( " payload: 0x" ) );
+            CMD_PRINTHEX( s.raw_payload[0] );
+            CMD_PRINTHEX( s.raw_payload[1] );
+            CMD_PRINTLN( F( "" ) );
+    }
 
     // --- ROUTE GROUP 1: High-Priority Immediate Jogs (Distance == 0) ---
     if (s.cmd < DRIVE_EOL && s.drive.distance == FPR_RAW(0))
     {
+        CMD_PRINTLN( F( "CH GROUP 1" ) );
         cCalibrated_Drive::cmd( s.cmd, s.drive.distance, s.drive.speed );
-        if (s.source_id == SRC_SERIAL) cSerial_Handler::send_ok();
+        if (s.source_id == SRC_SERIAL) 
+        {
+            cSerial_Handler::send_ok();
+        }
         return;
     }
 
     // --- ROUTE GROUP 2: Immediate Actuators (Servos) ---
     if (s.cmd == CMD_SERVO_JOG)
     {
+        // CMD_PRINTLN( F( "CH GROUP 2" ) );
         if (s.servo_angle.id == 1)
         {
             // Maps 0-180 degrees into a clean 0-255 universal hardware value
@@ -62,6 +73,7 @@ void cCommand_Handler::push( s_command_struct s )
     // --- ROUTE GROUP 3: Unique Sensor Transaction Verification (Deduplication) ---
     if (s.cmd == CMD_ULTRASONIC_CHECK)
     {
+        // CMD_PRINTLN( F( "CH GROUP 3" ) );
         // Safety boundary check to prevent out-of-bounds registry corruption
         if (p_registry_count >= REGISTRY_MAX_PENDING)
         {
@@ -89,6 +101,7 @@ void cCommand_Handler::push( s_command_struct s )
     }
 
     // --- ROUTE GROUP 4: Sequential State Kinematics & Global Triggers ---
+    CMD_PRINTLN( F( "CH GROUP 4" ) );
     switch( s.cmd )
     {
         case DRIVE_PAUSE:
@@ -96,8 +109,11 @@ void cCommand_Handler::push( s_command_struct s )
 
             if( p_state & CH_PAUSE ) {
                 cCalibrated_Drive::cmd( DRIVE_RESUME );
+                CMD_PRINTLN( F( "DRIVE RESUME" ) );
+
             } else {
                 cCalibrated_Drive::cmd( DRIVE_PAUSE );
+                CMD_PRINTLN( F( "DRIVE PAUSE" ) );
             }
             p_state ^= CH_PAUSE;
             if (s.source_id == SRC_SERIAL) cSerial_Handler::send_ok();

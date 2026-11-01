@@ -18,18 +18,14 @@
             static uint32_t loop();
             static bool     working();
 
-            /* Request a greedy waypoint search path calculation.
-             * Returns instantly. Use working() to check status.
-             */
             static void     startSearch(int16_t target_x, int16_t target_y);
-            
-            /* Fetch the calculated target trajectory coordinates */
             static bool     hasFoundPath()  { return p_path_found; }
 
-            // Expose the prebuilt command structure payload directly
             static s_command_struct getPrebuiltPacket() { return p_prebuilt_pkt; }
+            static uint8_t  getBestNodeIndex() { return p_committed_waypoint; }
 
-            static uint8_t  getBestNodeIndex() { return p_best_node_index; }
+            static bool     isPathCommitted() { return p_committed_waypoint != 0xFF; }
+            static void     clearCommit()     { p_committed_waypoint = 0xFF; }
 
         private:
             enum eState : uint8_t
@@ -42,16 +38,17 @@
                 STATE_SELECT_WINNER
             };
 
-            static uint8_t  p_state;            // State machine controller index
-            static uint8_t  p_wp_index;         // Trailing index for waypoint_list looping
-            static bool     p_path_found;       // Successful path detection flag
+            static uint8_t  p_state;            
+            static uint8_t  p_wp_index;         
+            static bool     p_path_found;       
             
-            static int16_t  p_target_x;         // Stored milestone target parameters
+            static int16_t  p_target_x;         
             static int16_t  p_target_y;
             
-            static FixedPointReal   p_min_distance; // Tracks the closest Cartesian distance found
-            static cMapData::COORD  p_best_node;    // Winning coordinate tracking block
-            static uint8_t          p_best_node_index;
+            static FixedPointReal   p_min_distance; 
+            static cMapData::COORD  p_best_node;    
+            static uint8_t          p_best_node_index;   // Transient list search pointer
+            static uint8_t          p_committed_waypoint; // NEW: Persistent path tracking lock
             static s_command_struct p_prebuilt_pkt; 
     };
 
