@@ -112,7 +112,7 @@ Video 4 - Motor control using the L298N
 	Take UltraSonic measurement
 		{"H":ID,"N":21,"D1":2}
 	AutoPilot
-		{"N":6,"D1":4000,"D2":0,"D3":50}
+		{"N":6,"D1":2000,"D2":0,"D3":100}
 		{"N":7}
 	Web interface
 		http://192.168.4.1/
@@ -136,7 +136,10 @@ Video 4 - Motor control using the L298N
 		Finished debugging cPathFinder and cWaypointGenerator. Found another math overflow bug in cLocationTracker. currently not counting for the ramp rate. its introducing a 1.4mm error per move at 100mm/s so I'm going to ignore it for now.
 		Searching for the TCP transer bug, once thats finished I will start filming a remote deministration.
 		Found last bug and setup presentation software.
-
+	10/26/2026
+		Had google ai finish up the presentation/debug software package. starting physical test.
+	11/6/2026 Lots of bugs. most fixed with bandaids. Final submission ready.
+	video link https://youtu.be/PouWF8_rcQ8
 
 	
 

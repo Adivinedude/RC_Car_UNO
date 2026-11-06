@@ -272,15 +272,15 @@ uint32_t cRansac::loop( )
 
                     if( ( d_begin <= p_sq_thresh || d_end <= p_sq_thresh ) && isCollinear( obj, new_seg ) ) 
                     {
-                        RANSAC_PRINT( F( "{merged: " ) );
-                        RANSAC_PRINT_COORD(new_seg.begin);
-                        RANSAC_PRINT(F(","));
-                        RANSAC_PRINT_COORD(new_seg.end);
-                        RANSAC_PRINT(F(" into "));
-                        RANSAC_PRINT_COORD(obj.begin);
-                        RANSAC_PRINT(F(","));
-                        RANSAC_PRINT_COORD(obj.end);
-                        RANSAC_PRINTLN(F("}"));
+                        POINTS_PRINT( F( "{merged: " ) );
+                        POINTS_PRINT_COORD(new_seg.begin);
+                        POINTS_PRINT(F(","));
+                        POINTS_PRINT_COORD(new_seg.end);
+                        POINTS_PRINT(F(" into "));
+                        POINTS_PRINT_COORD(obj.begin);
+                        POINTS_PRINT(F(","));
+                        POINTS_PRINT_COORD(obj.end);
+                        POINTS_PRINTLN(F("}"));
                         obj = findMaxSpan( obj, new_seg );
                         merged = true;
                         break;
@@ -292,11 +292,11 @@ uint32_t cRansac::loop( )
                     for( OBJECT_LIST_ITERATOR_TYPE j = 0; j < MAP_DATA_SIZE_OBJECT_LIST; ++j ) 
                     {
                         if( !cMapData::object_list[j].active ) {
-                            RANSAC_PRINT( F( "{new segment: " ) );
-                            RANSAC_PRINT_COORD( new_seg.begin );
-                            RANSAC_PRINT( F( "," ) );
-                            RANSAC_PRINT_COORD( new_seg.end );
-                            RANSAC_PRINTLN( F( "}" ) );
+                            POINTS_PRINT( F( "{new segment: " ) );
+                            POINTS_PRINT_COORD ( new_seg.begin );
+                            POINTS_PRINT( F( "," ) );
+                            POINTS_PRINT_COORD( new_seg.end );
+                            POINTS_PRINTLN( F( "}" ) );
 
                             cMapData::object_list[j] = new_seg;
                             break;

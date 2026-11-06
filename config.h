@@ -41,18 +41,18 @@
 
     // Object Mapper
     #define SCAN_SERVO_INIT_WAIT    1000000                 // 500ms wait time for servo to reach start position.
-    #define SCAN_SERVO_WAIT         300000                  // 150ms wait time for the servo to reach the next position. 
+    #define SCAN_SERVO_WAIT         100000                  // 150ms wait time for the servo to reach the next position. 
     #define SCAN_POLLING_WAIT       ULTRASONIC_ECHO_TIMEOUT // measurement polling interval
-    #define SCAN_VALID_DISTANCE     1.1000                  // Maximum distance before a scan point is rejected.
+    #define SCAN_VALID_DISTANCE     2.0000                  // Maximum distance before a scan point is rejected.
 
     // Ransac algorthoum
     #define RANSAC_POLLING_WAIT     100       // 100ms inbetween polling
-    #define RANSAC_MIN_DISTANCE     100      // Max distance between two points to be considered a line segment (mm) 
+    #define RANSAC_MIN_DISTANCE     150       // Max distance between two points to be considered a line segment (mm) 
 
     // Waypoint Generator
     #define WAYPOINT_POLLING_WAIT   10000   // IDLE time wait.
-    #define WAYPOINT_SAFE_DISTANCE  0.091   // Minimum distance to set waypoint away from ends of objects (m)
-    #define WAYPOINT_NAV_LOOKAHEAD  ULTRASONIC_OBSTACLE_DISTANCE  // Look-ahead nav point distance from current position (m)
+    #define WAYPOINT_SAFE_DISTANCE  0.120   // Minimum distance to set waypoint away from ends of objects (m)
+    #define WAYPOINT_NAV_LOOKAHEAD  ULTRASONIC_OBSTACLE_DISTANCE*.75  // Look-ahead nav point distance from current position (m)
 
     #define AUTOPILOT_POLLING_WAIT          10000   // IDLE time wait
     #define AUTOPILOT_ARRIVAL_TOLERANCE     0.020   // (m)
@@ -76,13 +76,13 @@
 
         // #define PROFILER 30             // Print average time for main loop to serial
 
-        #define CAL_DRIVE_CMD_PRINT  // Print Calibrated_Drive debug information
+        // #define CAL_DRIVE_CMD_PRINT  // Print Calibrated_Drive debug information
 
         // #define DEBUG_TB6612
 
         // #define MAIN_LOOP_PRINT      // Print Main Loop debug information
 
-        #define CMD_HANDLER_PRINT
+        // #define CMD_HANDLER_PRINT
 
         // #define SERIAL_HANDLER_PRINT             // Print serial handler debug information
         #define SERIAL_HANDLER_ECHO_COMMANDS     // Echo all received commands
@@ -98,7 +98,7 @@
 
         // #define DEBUG_SCAN
 
-        // #define DEBUG_RANSAC
+        #define DEBUG_RANSAC
 
         #define DEBUG_AUTOPILOT
 
@@ -205,14 +205,18 @@ inline void printHex32(uint32_t value)
             #define US_PRINT(s)
             #define US_PRINTLN(s)
         #endif
+
         #ifdef SCAN_DISPLAY_POINTS
             #define POINTS_PRINT(s)      Serial.print(s);
             #define POINTS_PRINTLN(s)    Serial.println(s);
             #define POINTS_PRINT_FPR(s)  s.printTo(Serial);
+            #define POINTS_PRINT_COORD(s) Serial.print(F("("));Serial.print(s.x);Serial.print(F(" ,"));Serial.print(s.y);Serial.print(F(")"));
+
         #else
             #define POINTS_PRINT(s)
             #define POINTS_PRINTLN(s)
             #define POINTS_PRINT_FPR(s)
+            #define POINTS_PRINT_COORD(s)
         #endif
 
         #ifdef DEBUG_SCAN
@@ -224,10 +228,12 @@ inline void printHex32(uint32_t value)
             #define SCAN_PRINTLN(s)
             #define SCAN_PRINT_FR4(s)
         #endif
+
         #ifdef _DEBUG
             #define RANSAC_PRINT(s)      std::cout << s;
             #define RANSAC_PRINTLN(s)    std::cout << s << std::endl;
             #define RANSAC_PRINT_COORD(s) std::cout << "(" << s.x << " ," << s.y << ")";
+
         #elif defined(DEBUG_RANSAC)
             #define RANSAC_PRINT(s)      Serial.print(s);
             #define RANSAC_PRINTLN(s)    Serial.println(s);

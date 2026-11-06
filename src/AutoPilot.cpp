@@ -102,6 +102,7 @@ uint32_t cAutoPilot::loop()
                 } 
                 // If its a spin request, disable collision avoidance and dispatch command
                 else if (tracking_pkt.cmd == DRIVE_LEFT_SPIN || tracking_pkt.cmd == DRIVE_RIGHT_SPIN ){
+                    tracking_pkt.drive.speed = FPR_RAW(150.0);
                     p_enable_collision_detection = false;
                     AP_PRINT( F( " ----****----spin " ) );
                     AP_PRINT( tracking_pkt.cmd == DRIVE_LEFT_SPIN? F( " left " ) : F( " right " ) );
@@ -146,26 +147,10 @@ uint32_t cAutoPilot::loop()
                     if( p_safety_ping_distance < FPR_RAW(BRAKING_FENCE_THRESHOLD))
                     {
                         AP_PRINTLN(F("{----****----AP 4:Braking}"));
-                        s_command_struct pause_pkt;
-                        pause_pkt.cmd = DRIVE_PAUSE;
-                        pause_pkt.drive.distance = FPR_RAW(0.0010);
-                        
-                        // pause_pkt.source_id = SRC_AUTOPILOT;
-                        // pause_pkt.drive.distance = FPR_RAW(BRAKING_FENCE_THRESHOLD) - p_safety_ping_distance;
-                        // AP_PRINT(F("{----****----AP 4:"));
-                        // AP_PRINT_FPR( pause_pkt.drive.distance );
-                        // AP_PRINTLN(F("}"));
-                        // pause_pkt.drive.speed = p_target_speed;
-                        cCommand_Handler::push(pause_pkt);
-
-                        pause_pkt.cmd = DRIVE_BACKWARD;
-                        // cCommand_Handler::push(pause_pkt);
-                        
-                        p_brake_engaged = true;
-                        p_break_active_timer = time_ticks; // Capture 0.5us start timestamp
-                        // p_travel_started = false;
-                        p_state = STATE_BRAKING_ACTIVE;
-
+                        s_command_struct stop_pkt;
+                        stop_pkt.cmd = DRIVE_STOP;
+                        cCommand_Handler::push(stop_pkt);
+                        p_state = STATE_TRIGGER_SCAN;
                         return YIELD_TO_OTHER_TASK(0);
                     }
                     p_safety_ping_distance = FPR_RAW(0);
@@ -182,45 +167,6 @@ uint32_t cAutoPilot::loop()
             if (p_travel_started && !cCalibrated_Drive::working())
             {
                 p_state = STATE_CHECK_DESTINATION;
-            }
-            return YIELD_TO_OTHER_TASK(0);
-
-        case STATE_BRAKING_ACTIVE: // New state with timeout backup
-            if (p_enable_collision_detection)
-            {
-                // 1. Check if the timeout has expired
-                if ((time_ticks - p_break_active_timer) >= BRAKING_TIMEOUT_MS)
-                {
-                    AP_PRINTLN(F("{----****----AP STATE_BRAKING_ACTIVE: Timeout, scanning path}"));
-                    p_next_state = STATE_SELECT_WAYPOINT;
-                    p_state = STATE_TRIGGER_SCAN;
-
-                    p_brake_engaged = false;                    // Clear the active E-stop flag
-                    p_enable_collision_detection = false;       // Disable collision tracking during physical scan
-                    p_safety_ping_pending = false;              // Cancel any background ping transactions in flight
-                    return YIELD_TO_OTHER_TASK(0);
-                }
-
-                // 2. Continue background pings while stationary to watch for clearance
-                if (!p_safety_ping_pending)
-                {
-                    cSerial_Handler::N_21(1, SRC_AUTOPILOT);
-                    p_safety_ping_pending = true;
-                    return YIELD_TO_OTHER_TASK(0);
-                }
-
-                // 3. Release only once the obstacle is beyond threshold + hysteresis
-                if (p_safety_ping_distance > FPR_RAW(BRAKING_FENCE_THRESHOLD + BRAKING_FENCE_HYSTERESIS))
-                {
-                    AP_PRINTLN(F("{----****----AP STATE_BRAKING_ACTIVE:Resuming}"));
-                    p_brake_engaged = false;
-                    s_command_struct pause_pkt;
-                    pause_pkt.cmd = DRIVE_PAUSE;
-                    pause_pkt.drive.distance = FPR_RAW(0.0010);
-                    cCommand_Handler::push(pause_pkt);
-                    p_state = STATE_BRAKING;
-                    p_travel_started = false;
-                }
             }
             return YIELD_TO_OTHER_TASK(0);
 
@@ -315,6 +261,15 @@ uint32_t cAutoPilot::loop()
             AP_PRINT( cLocationTracker::getTheta() );
             AP_PRINTLN( F( "}" ) );
 
+            for( uint8_t iter = 0; iter < MAP_DATA_SIZE_OBJECT_LIST; iter++ )
+            {
+                cMapData::object_list[iter].active = false;
+            }
+            for( uint8_t iter = 0; iter < MAP_DATA_SIZE_OBJECT_LIST; iter++ )
+            {
+                cMapData::waypoint_list[iter].active = false;
+            }
+
             cUSScan::StartScan();
             p_state = STATE_WAIT_FOR_SCAN;
             return YIELD_TO_OTHER_TASK(SCAN_SERVO_WAIT);
@@ -375,9 +330,9 @@ void cAutoPilot::reportObstacleCheckResult(bool blocked, FixedPointReal distance
     p_los_blocked           = blocked;
     p_safety_ping_distance  = distance;
     p_safety_ping_pending   = false;
-    AP_PRINT(F("{AP 4: us dist "));
-    AP_PRINT_FPR( p_safety_ping_distance );
-    AP_PRINTLN(F("}"));
+    // AP_PRINT(F("{AP 4: us dist "));
+    // AP_PRINT_FPR( p_safety_ping_distance );
+    // AP_PRINTLN(F("}"));
 
 }
 void cAutoPilot::abort()

@@ -42,7 +42,7 @@ uint32_t cLocationTracker::loop()
     // Normal execution interval gate
     if (elapsed_ticks < 200000L)
     {
-        return YIELD_TO_OTHER_TASK(200000L - elapsed_ticks);
+        return YIELD_TO_OTHER_TASK( (200000L - elapsed_ticks) );
     }
 
     process_odometry(ticks, elapsed_ticks);

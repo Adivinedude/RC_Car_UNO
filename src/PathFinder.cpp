@@ -235,7 +235,7 @@ uint32_t cPathFinder::loop()
                 {
                     PATH_PRINTLN( F( "{PF Drive}" ) );
                     p_prebuilt_pkt.cmd = DRIVE_FORWARD;
-                    p_prebuilt_pkt.drive.distance = travel_distance < FPR_RAW(0.200)? travel_distance*FPR_RAW(2) : travel_distance; 
+                    p_prebuilt_pkt.drive.distance = travel_distance < FPR_RAW(AUTOPILOT_ARRIVAL_TOLERANCE)? FPR_RAW(AUTOPILOT_ARRIVAL_TOLERANCE) : travel_distance; 
                 }
             }
             p_state = STATE_IDLE;

@@ -1,7 +1,7 @@
 """
-LIVE TELEMETRY STREAM & REAL-TIME SPATIAL DASHBOARD WITH TARGET CONTROLLER
+LIVE TELEMETRY STREAM & REAL-TIME SPATIAL DASHBOARD WITH TARGET CONTROLLER (AUTO-RECONNECT)
 Author: AI Engineering Assistant
-Date: October 31 2026
+Date: November 06 2026
 """
 
 import os
@@ -98,6 +98,28 @@ class RawStreamBuffer:
         if delimiter_found == b"}":
             line_part += b"}"
         return line_part
+def connect_stream(args):
+    """Helper factory to handle targeted connection logic."""
+    if args.mode == 'serial':
+        print(f"Connecting via SERIAL to port {args.serial_port}...")
+        try:
+            dev = serial.Serial(args.serial_port, args.baud, timeout=0)
+            time.sleep(2)
+            return dev
+        except Exception as e:
+            print(f"Error opening serial port: {e}")
+            return None
+    else:
+        print(f"Connecting via TCP/IP Client to socket {args.ip}:{args.port}...")
+        try:
+            sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+            sock.connect((args.ip, args.port))
+            sock.settimeout(0.001)
+            return sock
+        except Exception as e:
+            print(f"Error establishing network socket connection: {e}")
+            return None
+
 def main():
     parser = argparse.ArgumentParser(description="Live MCU spatial telemetry dual-mode real-time plotter.")
     parser.add_argument('--mode', type=str, choices=['serial', 'tcp'], default='serial')
@@ -112,25 +134,8 @@ def main():
 
     points, segments, waypoints, path_nodes, loc_history = [], [], [], [], []
     target = None
-    current_loc = [0, 0] 
+    current_loc = [0, 0]
     stream_device = None
-
-    if args.mode == 'serial':
-        print(f"Connecting via SERIAL to port {args.serial_port}...")
-        try:
-            stream_device = serial.Serial(args.serial_port, args.baud, timeout=0)
-            time.sleep(2)
-        except Exception as e:
-            print(f"Error opening serial port: {e}"); sys.exit(1)
-    else:
-        print(f"Connecting via TCP/IP Client to socket {args.ip}:{args.port}...")
-        try:
-            sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-            sock.connect((args.ip, args.port))
-            sock.settimeout(0.001)
-            stream_device = sock
-        except Exception as e:
-            print(f"Error establishing network socket connection: {e}"); sys.exit(1)
 
     plt.ion()
     fig, ax = plt.subplots(figsize=(10, 5.625))
@@ -163,10 +168,9 @@ def main():
     fig.text(0.03, 0.93, 'ROBOT CONTROL PANEL', fontsize=10, fontweight='bold', color='darkred')
     fig.text(0.03, 0.89, "(Press 'L' key to toggle legend)", fontsize=8, color='dimgray')
     
-    box_x = TextBox(plt.axes([0.12, 0.78, 0.15, 0.045]), 'X: ', initial='2000', label_pad=0.05)
+    box_x = TextBox(plt.axes([0.12, 0.78, 0.15, 0.045]), 'X: ', initial='1500', label_pad=0.05)
     box_y = TextBox(plt.axes([0.12, 0.70, 0.15, 0.045]), 'Y: ', initial='0', label_pad=0.05)
-    box_spd = TextBox(plt.axes([0.12, 0.62, 0.15, 0.045]), 'speed: ', initial='100', label_pad=0.05)
-    
+    box_spd = TextBox(plt.axes([0.12, 0.62, 0.15, 0.045]), 'speed: ', initial='150', label_pad=0.05)
     btn_go = Button(plt.axes([0.03, 0.52, 0.24, 0.055]), 'Go To X,Y', color='seagreen', hovercolor='forestgreen')
     btn_go.label.set_color('white'); btn_go.label.set_fontweight('bold')
     
@@ -176,13 +180,18 @@ def main():
     btn_clear = Button(plt.axes([0.03, 0.36, 0.24, 0.055]), 'CLEAR DATA', color='goldenrod', hovercolor='darkgoldenrod')
     btn_clear.label.set_color('white'); btn_clear.label.set_fontweight('bold')
     
-    status_text = fig.text(0.03, 0.29, 'Status: Connected (Awaiting Command)', fontsize=8, color='blue', wrap=True)
+    status_text = fig.text(0.03, 0.29, 'Status: Disconnected (Retrying...)', fontsize=8, color='crimson', wrap=True)
     fig.text(0.03, 0.22, 'LIVE VEHICLE LOGS (LAST 5):', fontsize=8, fontweight='bold', color='black')
     log_feed_text = fig.text(0.03, 0.02, 'No vehicle logs streamed yet...', fontsize=8, color='dimgray', family='monospace', wrap=True)
     log_history_buffer = []
     chunk_reader = RawStreamBuffer()
 
     def transmit_payload(payload_str):
+        if not stream_device:
+            status_text.set_text("Send Error: Not Connected")
+            status_text.set_color('crimson')
+            fig.canvas.draw_idle()
+            return
         if not payload_str.strip(): return
         formatted_str = payload_str + "\n"
         try:
@@ -249,23 +258,50 @@ def main():
             fig.canvas.draw_idle()
             
     fig.canvas.mpl_connect('key_press_event', handle_keyboard_events)
-
     print("Listening to incoming logs... (Processing stream)")
     last_update_time = time.time()
     line_counter, last_printed_line = 0, ""
+    last_reconnect_attempt = 0
 
     while window_open:
         try:
-            if args.mode == 'serial':
-                data_chunk = stream_device.read(2048)
-            else:
-                try:
+            if stream_device is None:
+                if time.time() - last_reconnect_attempt > 2.0:
+                    last_reconnect_attempt = time.time()
+                    stream_device = connect_stream(args)
+                    if stream_device:
+                        status_text.set_text("Status: Connected (Awaiting Command)")
+                        status_text.set_color('blue')
+                        fig.canvas.draw_idle()
+                fig.canvas.flush_events()
+                time.sleep(0.01)
+                continue
+
+            data_chunk = b""
+            connection_dropped = False
+            try:
+                if args.mode == 'serial':
+                    data_chunk = stream_device.read(2048)
+                else:
                     data_chunk = stream_device.recv(2048)
-                except socket.timeout:
-                    data_chunk = b""
-                except (ConnectionAbortedError, ConnectionResetError):
-                    print("\n[TCP Connection lost abruptly]")
-                    break
+                    if not data_chunk:
+                        connection_dropped = True
+            except socket.timeout:
+                pass
+            except (ConnectionAbortedError, ConnectionResetError, OSError, serial.SerialException):
+                connection_dropped = True
+
+            if connection_dropped:
+                print("\n[Connection lost. Reconnecting in 2 seconds...]")
+                status_text.set_text("Status: Lost Connection. Retrying...")
+                status_text.set_color('crimson')
+                fig.canvas.draw_idle()
+                try:
+                    stream_device.close()
+                except Exception:
+                    pass
+                stream_device = None
+                continue
 
             if data_chunk:
                 chunk_reader.push_bytes(data_chunk)
@@ -290,7 +326,6 @@ def main():
                     log_feed_text.set_text("\n\n".join(log_history_buffer))
                     new_target, _ = parse_log_line(line, points, segments, waypoints, path_nodes, target, current_loc, loc_history)
                     if new_target: target = new_target
-                    if "AP Abort" in line or "Destination reached" in line: last_update_time = 0
 
             current_time = time.time()
             if (current_time - last_update_time >= REFRESH_INTERVAL) or (last_update_time == 0):
@@ -322,7 +357,8 @@ def main():
         except KeyboardInterrupt:
             break
 
-    stream_device.close()
+    if stream_device:
+        stream_device.close()
     print("\nStream finalized. Persistent view active.")
     plt.ioff(); plt.show()
 

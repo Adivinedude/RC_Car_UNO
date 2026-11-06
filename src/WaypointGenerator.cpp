@@ -209,19 +209,18 @@ uint8_t cWaypointGenerator::addWaypoint(int16_t x, int16_t y, OBJECT_LIST_ITERAT
     cMapData::waypoint_list[slot].has_parent    = !nav_point;
     cMapData::waypoint_list[slot].is_nav_point  = nav_point;
 
-    // --- RESTORED ORIGINAL STRINGS ---
-    PATH_PRINT( F( "{WP: " ) );
-    PATH_PRINT( slot );
+    POINTS_PRINT( F( "{WP: " ) );
+    POINTS_PRINT( slot );
     if (!was_active)
     {
-        PATH_PRINT( F( " NEW " ) );
+        POINTS_PRINT( F( " NEW " ) );
     }
     else
     {
-        PATH_PRINT( F( " USED " ) );
+        POINTS_PRINT( F( " USED " ) );
     }
-    PATH_PRINT_COORD( cMapData::waypoint_list[slot].pos );
-    PATH_PRINTLN( F( "}" ) );
+    POINTS_PRINT_COORD( cMapData::waypoint_list[slot].pos );
+    POINTS_PRINTLN( F( "}" ) );
 
     return (slot + 1) % MAP_DATA_SIZE_WAYPOINT_LIST;
 }
